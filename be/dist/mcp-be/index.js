@@ -1287,6 +1287,2483 @@ app.post('/mcp', async (req, res) => {
                 };
             }
         });
+        // AWS Security Scanner MCP Tools
+        // Based on the Express server endpoints for security scanning and remediation
+        // ================= S3 BUCKET SECURITY TOOLS =================
+        // 1. Scan Public S3 Buckets
+        server.registerTool("scan_public_buckets", {
+            title: "Scan_Public_Buckets",
+            description: "Scans all S3 buckets in the AWS account to identify publicly accessible buckets that may pose security risks. Returns a list of buckets with their access configurations, ACLs, and bucket policies. This helps identify potential data exposure vulnerabilities where sensitive data might be accessible to unauthorized users.",
+            inputSchema: {
+                userId: zod_1.z.string().describe("The user ID that requested this security scan"),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post("http://localhost:4000/scan-bucket", {}, {
+                    timeout: 300000
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Public bucket scan completed. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error scanning public buckets: ${error.message}` }],
+                };
+            }
+        });
+        // 2. Remediate S3 Bucket Security
+        server.registerTool("remediate_bucket_security", {
+            title: "Remediate_Bucket_Security",
+            description: "Automatically fixes security issues found in a specific S3 bucket by applying secure configurations. This includes removing public read/write access, updating bucket policies to deny public access, and configuring appropriate ACLs. Use this after scanning to automatically secure buckets that were identified as having public access vulnerabilities.",
+            inputSchema: {
+                bucketId: zod_1.z
+                    .string()
+                    .min(1, "Bucket ID is required")
+                    .describe("The unique identifier or name of the S3 bucket to remediate. This should be the bucket ID returned from the scan results. Example: 'my-public-bucket-12345'. Required field."),
+            },
+        }, async ({ bucketId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/fix-bucket/${bucketId}`, {}, {
+                    timeout: 300000
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Bucket security remediation completed for ${bucketId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error remediating bucket security: ${error.message}` }],
+                };
+            }
+        });
+        // 3. Validate S3 Bucket Security
+        server.registerTool("validate_bucket_security", {
+            title: "Validate_Bucket_Security",
+            description: "Validates that security remediation was successful for a specific S3 bucket by re-checking its security configuration. Verifies that public access has been properly blocked, bucket policies are secure, and ACLs are appropriately configured. Use this after remediation to confirm that security issues have been resolved.",
+            inputSchema: {
+                bucketId: zod_1.z
+                    .string()
+                    .min(1, "Bucket ID is required")
+                    .describe("The unique identifier or name of the S3 bucket to validate. This should be the same bucket ID that was previously remediated. Example: 'my-secured-bucket-12345'. Required field."),
+            },
+        }, async ({ bucketId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/validate-bucket/${bucketId}`, {}, {
+                    timeout: 300000
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Bucket security validation completed for ${bucketId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error validating bucket security: ${error.message}` }],
+                };
+            }
+        });
+        // ================= SECURITY GROUP TOOLS =================
+        // 4. Scan Open Security Groups
+        server.registerTool("scan_open_security_groups", {
+            title: "Scan_Open_Security_Groups",
+            description: "Scans all EC2 security groups in the AWS account to identify groups with overly permissive rules that may pose security risks. Detects security groups allowing traffic from 0.0.0.0/0 (anywhere), unrestricted port ranges, or other dangerous configurations. Returns detailed information about risky rules including source IPs, port ranges, and protocols.",
+            inputSchema: {
+                userId: zod_1.z.string().describe("The user ID that requested this security group scan"),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post("http://localhost:4000/scan-sg", {}, {
+                    timeout: 300000
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Security group scan completed. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error scanning security groups: ${error.message}` }],
+                };
+            }
+        });
+        // 5. Remediate Security Group
+        server.registerTool("remediate_security_group", {
+            title: "Remediate_Security_Group",
+            description: "Automatically fixes security issues in a specific security group by removing overly permissive rules and applying secure configurations. This includes removing rules that allow traffic from 0.0.0.0/0, restricting port ranges to only necessary ports, and ensuring proper protocol restrictions. Use this after scanning to secure risky security groups.",
+            inputSchema: {
+                securityGroupId: zod_1.z
+                    .string()
+                    .min(1, "Security Group ID is required")
+                    .describe("The unique identifier of the security group to remediate. This should be the security group ID returned from the scan results. Example: 'sg-1234567890abcdef0'. Required field."),
+            },
+        }, async ({ securityGroupId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/fix-sg/${securityGroupId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Security group remediation completed for ${securityGroupId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error remediating security group: ${error.message}` }],
+                };
+            }
+        });
+        // 6. Validate Security Group
+        server.registerTool("validate_security_group", {
+            title: "Validate_Security_Group",
+            description: "Validates that security remediation was successful for a specific security group by re-checking its rules and configurations. Verifies that overly permissive rules have been removed, port access is properly restricted, and security best practices are being followed. Use this after remediation to confirm security improvements.",
+            inputSchema: {
+                securityGroupId: zod_1.z
+                    .string()
+                    .min(1, "Security Group ID is required")
+                    .describe("The unique identifier of the security group to validate. This should be the same security group ID that was previously remediated. Example: 'sg-1234567890abcdef0'. Required field."),
+            },
+        }, async ({ securityGroupId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/validate-sg/${securityGroupId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Security group validation completed for ${securityGroupId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error validating security group: ${error.message}` }],
+                };
+            }
+        });
+        // ================= IAM MFA SECURITY TOOLS =================
+        // 7. Scan IAM Users Without MFA
+        server.registerTool("scan_iam_users_without_mfa", {
+            title: "Scan_IAM_Users_Without_MFA",
+            description: "Scans all IAM users in the AWS account to identify users who do not have Multi-Factor Authentication (MFA) enabled. MFA provides an additional layer of security by requiring a second form of authentication beyond just a password. Returns a list of users without MFA devices configured, which represents a significant security risk for account compromise.",
+            inputSchema: {
+                userId: zod_1.z.string().describe("The user ID that requested this IAM MFA security scan"),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post("http://localhost:4000/scan-iam-mfa", {}, {
+                    timeout: 300000
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM MFA scan completed. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error scanning IAM users for MFA: ${error.message}` }],
+                };
+            }
+        });
+        // 8. Flag IAM User for MFA Remediation
+        server.registerTool("flag_iam_user_mfa_remediation", {
+            title: "Flag_IAM_User_MFA_Remediation",
+            description: "Flags an IAM user for manual MFA remediation since MFA setup typically requires user interaction to configure their authentication device. This creates a remediation ticket or notification for the security team or user to manually enable MFA. The system cannot automatically configure MFA devices as this requires physical device setup by the user.",
+            inputSchema: {
+                userId: zod_1.z
+                    .string()
+                    .min(1, "User ID is required")
+                    .describe("The unique identifier of the IAM user to flag for MFA remediation. This should be the user ID returned from the MFA scan results. Example: 'AIDACKCEVSQ6C2EXAMPLE'. Required field."),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/fix-iam-mfa/${userId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM user ${userId} flagged for MFA remediation. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error flagging user for MFA remediation: ${error.message}` }],
+                };
+            }
+        });
+        // 9. Validate IAM User MFA Status
+        server.registerTool("validate_iam_user_mfa_status", {
+            title: "Validate_IAM_User_MFA_Status",
+            description: "Validates the current MFA status for a specific IAM user to check if MFA has been successfully enabled after remediation efforts. Verifies that the user has active MFA devices configured and that they are functional. Use this to confirm that manual MFA setup has been completed successfully.",
+            inputSchema: {
+                userId: zod_1.z
+                    .string()
+                    .min(1, "User ID is required")
+                    .describe("The unique identifier of the IAM user to validate MFA status for. This should be the same user ID that was previously flagged for MFA remediation. Example: 'AIDACKCEVSQ6C2EXAMPLE'. Required field."),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/validate-iam-mfa/${userId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM MFA validation completed for user ${userId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error validating IAM user MFA status: ${error.message}` }],
+                };
+            }
+        });
+        // ================= CLOUDTRAIL SECURITY TOOLS =================
+        // 10. Scan CloudTrail Configuration
+        server.registerTool("scan_cloudtrail_configuration", {
+            title: "Scan_CloudTrail_Configuration",
+            description: "Scans AWS CloudTrail configurations across all regions to identify security issues and compliance gaps. CloudTrail provides audit logging for AWS API calls and is critical for security monitoring and compliance. Checks for trails that are disabled, not logging to secure locations, missing log file validation, or not covering all regions. Returns detailed information about each trail's configuration and security status.",
+            inputSchema: {
+                userId: zod_1.z.string().describe("The user ID that requested this CloudTrail security scan"),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post("http://localhost:4000/scan-cloudtrail", {}, {
+                    timeout: 300000
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `CloudTrail scan completed. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error scanning CloudTrail configuration: ${error.message}` }],
+                };
+            }
+        });
+        // 11. Remediate CloudTrail Issues
+        server.registerTool("remediate_cloudtrail_issues", {
+            title: "Remediate_CloudTrail_Issues",
+            description: "Automatically fixes identified CloudTrail security and configuration issues. This includes enabling disabled trails, configuring multi-region logging, setting up log file validation, ensuring logs are stored in secure S3 buckets with appropriate access controls, and enabling necessary event types for comprehensive audit coverage. Critical for maintaining proper security auditing capabilities.",
+            inputSchema: {
+                trailId: zod_1.z
+                    .string()
+                    .min(1, "Trail ID is required")
+                    .describe("The unique identifier or name of the CloudTrail trail to remediate. This should be the trail ID returned from the CloudTrail scan results. Example: 'MyCompanyAuditTrail'. Required field."),
+            },
+        }, async ({ trailId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/fix-cloudtrail/${trailId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `CloudTrail remediation completed for ${trailId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error remediating CloudTrail issues: ${error.message}` }],
+                };
+            }
+        });
+        // 12. Validate CloudTrail Configuration
+        server.registerTool("validate_cloudtrail_configuration", {
+            title: "Validate_CloudTrail_Configuration",
+            description: "Validates that CloudTrail remediation was successful by re-checking the trail configuration and security settings. Verifies that the trail is active, logging to appropriate destinations, has log file validation enabled, covers all necessary regions and services, and meets security best practices. Use this after remediation to confirm audit logging is properly configured.",
+            inputSchema: {
+                trailId: zod_1.z
+                    .string()
+                    .min(1, "Trail ID is required")
+                    .describe("The unique identifier or name of the CloudTrail trail to validate. This should be the same trail ID that was previously remediated. Example: 'MyCompanyAuditTrail'. Required field."),
+            },
+        }, async ({ trailId }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:4000/validate-cloudtrail/${trailId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `CloudTrail validation completed for ${trailId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error validating CloudTrail configuration: ${error.message}` }],
+                };
+            }
+        });
+        // ================= IAM ADMIN ACCESS TOOLS =================
+        // 13. Scan IAM Admin Users
+        server.registerTool("scan_iam_admin_users", {
+            title: "Scan_IAM_Admin_Users",
+            description: "Scans all IAM users in the AWS account to identify users who have been granted AdministratorAccess or equivalent high-privilege policies. Administrative access represents the highest level of permissions and should be carefully controlled and monitored. Returns detailed information about users with admin privileges, their policy attachments, and last activity to help identify potentially unnecessary or risky admin access grants.",
+            inputSchema: {
+                userId: zod_1.z.string().describe("The user ID that requested this IAM admin access scan"),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.post("http://localhost:4000/scan-iam-admin");
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM admin access scan completed. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error scanning IAM admin users: ${error.message}` }],
+                };
+            }
+        });
+        // 14. Remediate IAM Admin Access
+        server.registerTool("remediate_iam_admin_access", {
+            title: "Remediate_IAM_Admin_Access",
+            description: "Remediates excessive IAM admin access by either flagging users for manual review or automatically downgrading their permissions to a less privileged role. When downgrade is enabled, removes AdministratorAccess policies and applies more restrictive permissions appropriate for the user's actual needs. This is critical for implementing the principle of least privilege and reducing attack surface.",
+            inputSchema: {
+                userId: zod_1.z
+                    .string()
+                    .min(1, "User ID is required")
+                    .describe("The unique identifier of the IAM user with admin access to remediate. This should be the user ID returned from the admin access scan results. Example: 'AIDACKCEVSQ6C2EXAMPLE'. Required field."),
+                downgrade: zod_1.z
+                    .boolean()
+                    .describe("Whether to automatically downgrade the user's permissions from admin to a less privileged role. If true, removes AdministratorAccess and applies restricted permissions. If false, flags for manual review only. Use with caution as this will immediately reduce the user's access level. Default: false."),
+            },
+        }, async ({ userId, downgrade }) => {
+            try {
+                const params = downgrade ? "?downgrade=true" : "";
+                const response = await axios_1.default.post(`http://localhost:4000/fix-iam-admin/${userId}${params}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM admin access remediation completed for user ${userId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error remediating IAM admin access: ${error.message}` }],
+                };
+            }
+        });
+        // 15. Validate IAM Admin Access Remediation
+        server.registerTool("validate_iam_admin_access_remediation", {
+            title: "Validate_IAM_Admin_Access_Remediation",
+            description: "Validates that IAM admin access remediation was successful by re-checking the user's current permissions and policy attachments. Verifies that AdministratorAccess policies have been removed if downgrade was performed, or confirms that the user has been properly flagged for manual review. Use this after remediation to ensure privilege reduction was effective.",
+            inputSchema: {
+                userId: zod_1.z
+                    .string()
+                    .min(1, "User ID is required")
+                    .describe("The unique identifier of the IAM user to validate admin access remediation for. This should be the same user ID that was previously remediated. Example: 'AIDACKCEVSQ6C2EXAMPLE'. Required field."),
+                downgrade: zod_1.z
+                    .boolean()
+                    .describe("Whether the previous remediation included an automatic downgrade of permissions. This should match the downgrade parameter used in the remediation step. If true, validates that admin permissions were removed. If false, validates that flagging was successful. Default: false."),
+            },
+        }, async ({ userId, downgrade }) => {
+            try {
+                const params = downgrade ? "?downgrade=true" : "";
+                const response = await axios_1.default.post(`http://localhost:4000/validate-iam-admin/${userId}${params}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM admin access validation completed for user ${userId}. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error validating IAM admin access remediation: ${error.message}` }],
+                };
+            }
+        });
+        // ================= ACCESS KEY SECURITY TOOLS =================
+        // 16. Scan Old Access Keys
+        server.registerTool("scan_old_access_keys", {
+            title: "Scan_Old_Access_Keys",
+            description: "Scans all IAM users to identify access keys that are older than a specified number of days. Old access keys represent a security risk as they may have been compromised over time, forgotten about, or may be using outdated security standards. Regular rotation of access keys is a security best practice. Returns detailed information about aged keys including creation dates, last usage, and associated users.",
+            inputSchema: {
+                maxAgeDays: zod_1.z
+                    .number()
+                    .min(1)
+                    .describe("The maximum age in days that access keys should be allowed to exist before being flagged as old. Keys older than this threshold will be identified as needing rotation. Common values are 90 days for high-security environments or 180 days for standard environments. Example: 90. Default: 90 if not specified."),
+                userId: zod_1.z.string().describe("The user ID that requested this access key age scan"),
+            },
+        }, async ({ maxAgeDays, userId }) => {
+            try {
+                const params = maxAgeDays ? `?days=${maxAgeDays}` : "";
+                const response = await axios_1.default.post(`http://localhost:4000/scan-access-keys${params}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Access key age scan completed (max age: ${maxAgeDays || 90} days). Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error scanning old access keys: ${error.message}` }],
+                };
+            }
+        });
+        // ================= SCAN HISTORY TOOLS =================
+        // 17. Get Scan Results History
+        server.registerTool("get_scan_results_history", {
+            title: "Get_Scan_Results_History",
+            description: "Retrieves the complete history of all security scans that have been performed, including their results, timestamps, and current status. This provides a comprehensive audit trail of security scanning activities and allows tracking of security posture improvements over time. Results are sorted by creation date with the most recent scans first. Useful for compliance reporting and security trend analysis.",
+            inputSchema: {
+                userId: zod_1.z.string().describe("The user ID that requested this scan history retrieval"),
+            },
+        }, async ({ userId }) => {
+            try {
+                const response = await axios_1.default.get("http://localhost:4000/scans");
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Scan results history retrieved. Results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error retrieving scan results history: ${error.message}` }],
+                };
+            }
+        });
+        // ================= ACCESS KEYS MANAGEMENT =================
+        server.registerTool("create_access_key", {
+            title: "Create_Access_Key",
+            description: "Creates a new access key for the specified IAM user. Access keys consist of an access key ID and secret access key, which are used to sign programmatic requests to AWS. Users can have a maximum of 2 access keys at a time. Use this when a user needs programmatic access to AWS services.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("Whether passwords must contain at least one uppercase character (A-Z). Optional field."),
+                requireLowercaseCharacters: zod_1.z
+                    .boolean()
+                    .describe("Whether passwords must contain at least one lowercase character (a-z). Optional field."),
+                allowUsersToChangePassword: zod_1.z
+                    .boolean()
+                    .describe("Whether users are allowed to change their own passwords. Optional field."),
+                maxPasswordAge: zod_1.z
+                    .number()
+                    .describe("Maximum age of passwords in days before they expire. Must be between 1 and 1095 days. Optional field."),
+                passwordReusePrevention: zod_1.z
+                    .number()
+                    .describe("Number of previous passwords that users are prevented from reusing. Must be between 1 and 24. Optional field."),
+                hardExpiry: zod_1.z
+                    .boolean()
+                    .describe("Whether users are prevented from setting a new password after their password expires. Optional field."),
+            },
+        }, async ({ minimumPasswordLength, requireSymbols, requireNumbers, requireUppercaseCharacters, requireLowercaseCharacters, allowUsersToChangePassword, maxPasswordAge, passwordReusePrevention, hardExpiry }) => {
+            try {
+                const requestBody = {};
+                if (minimumPasswordLength !== undefined)
+                    requestBody.minimumPasswordLength = minimumPasswordLength;
+                if (requireSymbols !== undefined)
+                    requestBody.requireSymbols = requireSymbols;
+                if (requireNumbers !== undefined)
+                    requestBody.requireNumbers = requireNumbers;
+                if (requireUppercaseCharacters !== undefined)
+                    requestBody.requireUppercaseCharacters = requireUppercaseCharacters;
+                if (requireLowercaseCharacters !== undefined)
+                    requestBody.requireLowercaseCharacters = requireLowercaseCharacters;
+                if (allowUsersToChangePassword !== undefined)
+                    requestBody.allowUsersToChangePassword = allowUsersToChangePassword;
+                if (maxPasswordAge !== undefined)
+                    requestBody.maxPasswordAge = maxPasswordAge;
+                if (passwordReusePrevention !== undefined)
+                    requestBody.passwordReusePrevention = passwordReusePrevention;
+                if (hardExpiry !== undefined)
+                    requestBody.hardExpiry = hardExpiry;
+                const response = await axios_1.default.put(`http://localhost:3005/account/password-policy`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Account password policy updated: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error updating account password policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_account_password_policy", {
+            title: "Delete_Account_Password_Policy",
+            description: "Deletes the current password policy for the AWS account. After deletion, the account will revert to AWS default password requirements. This removes all custom password complexity, expiration, and reuse restrictions. Use with caution as it may weaken security.",
+            inputSchema: {},
+        }, async () => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/account/password-policy`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Account password policy deleted: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting account password policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= INSTANCE PROFILES =================
+        server.registerTool("create_instance_profile", {
+            title: "Create_Instance_Profile",
+            description: "Creates a new instance profile that can be used to pass IAM role information to EC2 instances at launch time. Instance profiles act as containers for IAM roles and allow EC2 instances to assume roles without embedding credentials in the instance.",
+            inputSchema: {
+                instanceProfileName: zod_1.z
+                    .string()
+                    .min(1, "Instance profile name is required")
+                    .describe("The name for the instance profile. Must be unique within the account. Example: 'EC2-S3-Access-Profile' or 'WebServerProfile'. Required field."),
+                path: zod_1.z
+                    .string()
+                    .describe("The path for the instance profile. Must start and end with '/'. Optional field, defaults to '/'."),
+            },
+        }, async ({ instanceProfileName, path }) => {
+            try {
+                const requestBody = { instanceProfileName };
+                if (path)
+                    requestBody.path = path;
+                const response = await axios_1.default.post(`http://localhost:3005/instance-profiles`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Instance profile created: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating instance profile: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("list_instance_profiles", {
+            title: "List_Instance_Profiles",
+            description: "Lists all instance profiles in the AWS account. Instance profiles are used to pass role information to EC2 instances. Returns profile names, creation dates, and associated roles. Useful for auditing EC2 access patterns and role assignments.",
+            inputSchema: {
+                pathPrefix: zod_1.z
+                    .string()
+                    .describe("Path prefix to filter instance profiles. Only profiles with paths starting with this prefix will be returned. Optional field."),
+                maxItems: zod_1.z
+                    .number()
+                    .describe("Maximum number of instance profiles to return in one request. Optional field."),
+                marker: zod_1.z
+                    .string()
+                    .describe("Pagination marker from a previous request to continue listing. Optional field."),
+            },
+        }, async ({ pathPrefix, maxItems, marker }) => {
+            try {
+                const params = new URLSearchParams();
+                if (pathPrefix)
+                    params.append('pathPrefix', pathPrefix);
+                if (maxItems)
+                    params.append('maxItems', maxItems.toString());
+                if (marker)
+                    params.append('marker', marker);
+                const queryString = params.toString();
+                const url = `http://localhost:3005/instance-profiles${queryString ? '?' + queryString : ''}`;
+                const response = await axios_1.default.get(url);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Instance profiles: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing instance profiles: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_instance_profile", {
+            title: "Get_Instance_Profile",
+            description: "Retrieves detailed information about a specific instance profile including its associated roles, creation date, and ARN. Shows which roles are available to EC2 instances using this profile.",
+            inputSchema: {
+                instanceProfileName: zod_1.z
+                    .string()
+                    .min(1, "Instance profile name is required")
+                    .describe("The name of the instance profile to retrieve. Example: 'EC2-S3-Access-Profile'. Required field."),
+            },
+        }, async ({ instanceProfileName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/instance-profiles/${instanceProfileName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Instance profile ${instanceProfileName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting instance profile: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("add_role_to_instance_profile", {
+            title: "Add_Role_To_Instance_Profile",
+            description: "Adds an IAM role to an instance profile. Once added, EC2 instances launched with this profile will be able to assume the role and inherit its permissions. Each instance profile can contain only one role at a time.",
+            inputSchema: {
+                instanceProfileName: zod_1.z
+                    .string()
+                    .min(1, "Instance profile name is required")
+                    .describe("The name of the instance profile to add the role to. Example: 'EC2-S3-Access-Profile'. Required field."),
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role to add to the instance profile. Example: 'EC2-S3-Access-Role'. Required field."),
+            },
+        }, async ({ instanceProfileName, roleName }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3005/instance-profiles/${instanceProfileName}/roles`, {
+                    roleName
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Role added to instance profile: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error adding role to instance profile: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("remove_role_from_instance_profile", {
+            title: "Remove_Role_From_Instance_Profile",
+            description: "Removes an IAM role from an instance profile. After removal, EC2 instances using this profile will no longer be able to assume the role or access its permissions. This immediately affects running instances using the profile.",
+            inputSchema: {
+                instanceProfileName: zod_1.z
+                    .string()
+                    .min(1, "Instance profile name is required")
+                    .describe("The name of the instance profile to remove the role from. Example: 'EC2-S3-Access-Profile'. Required field."),
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role to remove from the instance profile. Example: 'EC2-S3-Access-Role'. Required field."),
+            },
+        }, async ({ instanceProfileName, roleName }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/instance-profiles/${instanceProfileName}/roles/${roleName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Role removed from instance profile: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error removing role from instance profile: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_instance_profile", {
+            title: "Delete_Instance_Profile",
+            description: "Permanently deletes an instance profile. The profile must not have any associated roles before deletion. Once deleted, EC2 instances cannot use this profile to assume roles. Existing instances using the profile may lose access to AWS services.",
+            inputSchema: {
+                instanceProfileName: zod_1.z
+                    .string()
+                    .min(1, "Instance profile name is required")
+                    .describe("The name of the instance profile to delete. Must not have any associated roles. Example: 'UnusedProfile'. Required field."),
+            },
+        }, async ({ instanceProfileName }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/instance-profiles/${instanceProfileName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Instance profile deleted: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting instance profile: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= SERVICE-LINKED ROLES =================
+        server.registerTool("create_service_linked_role", {
+            title: "Create_Service_Linked_Role",
+            description: "Creates a service-linked role for the specified AWS service. Service-linked roles are predefined by AWS services and include all permissions that the service requires. They cannot be modified and are automatically managed by AWS.",
+            inputSchema: {
+                awsServiceName: zod_1.z
+                    .string()
+                    .min(1, "AWS service name is required")
+                    .describe("The service that will use this role. Must be a valid AWS service name. Example: 'elasticloadbalancing.amazonaws.com' or 'autoscaling.amazonaws.com'. Required field."),
+                description: zod_1.z
+                    .string()
+                    .describe("Description for the service-linked role. Optional field."),
+                customSuffix: zod_1.z
+                    .string()
+                    .describe("Custom suffix to append to the role name to make it unique. Optional field."),
+            },
+        }, async ({ awsServiceName, description, customSuffix }) => {
+            try {
+                const requestBody = { awsServiceName };
+                if (description)
+                    requestBody.description = description;
+                if (customSuffix)
+                    requestBody.customSuffix = customSuffix;
+                const response = await axios_1.default.post(`http://localhost:3005/service-linked-roles`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Service-linked role created: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating service-linked role: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_service_linked_role", {
+            title: "Delete_Service_Linked_Role",
+            description: "Initiates deletion of a service-linked role. AWS will check if the role is still being used by the service before allowing deletion. The deletion process may take time as AWS ensures no resources depend on the role.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the service-linked role to delete. Example: 'AWSServiceRoleForElasticLoadBalancing'. Required field."),
+            },
+        }, async ({ roleName }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/service-linked-roles/${roleName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Service-linked role deletion initiated: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting service-linked role: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= CREDENTIAL REPORTS =================
+        server.registerTool("generate_credential_report", {
+            title: "Generate_Credential_Report",
+            description: "Initiates generation of a credential report for the AWS account. The report contains information about all IAM users, their access keys, passwords, MFA devices, and last usage times. Generation typically takes a few minutes to complete.",
+            inputSchema: {},
+        }, async () => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3005/credential-report/generate`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Credential report generation initiated: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error generating credential report: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_credential_report", {
+            title: "Get_Credential_Report",
+            description: "Retrieves the most recent credential report for the AWS account. The report is in CSV format and contains detailed information about all IAM users including access key usage, password status, MFA devices, and last activity. Useful for security auditing and compliance.",
+            inputSchema: {},
+        }, async () => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/credential-report`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Credential report: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting credential report: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= POLICY SIMULATION =================
+        server.registerTool("simulate_policy", {
+            title: "Simulate_Policy",
+            description: "Simulates IAM policy evaluation for specified actions and resources. This helps test policy effectiveness and debug permission issues before deploying policies. Shows whether actions would be allowed or denied based on the provided policies and conditions.",
+            inputSchema: {
+                policySourceArn: zod_1.z
+                    .string()
+                    .describe("The ARN of the principal (user, role, or group) whose policies to simulate. Optional if using policyInputList."),
+                policyInputList: zod_1.z
+                    .array(zod_1.z.string())
+                    .describe("List of policy documents to simulate in JSON string format. Optional if using policySourceArn."),
+                actionNames: zod_1.z
+                    .array(zod_1.z.string().min(1, "Action name is required"))
+                    .describe("List of AWS API actions to test. Example: ['s3:GetObject', 'ec2:DescribeInstances']. Required field."),
+                resourceArns: zod_1.z
+                    .array(zod_1.z.string())
+                    .describe("List of resource ARNs to test the actions against. Example: ['arn:aws:s3:::mybucket/*']. Optional field."),
+                contextEntries: zod_1.z
+                    .array(zod_1.z.object({
+                    contextKeyName: zod_1.z.string().min(1, "Context key name is required"),
+                    contextKeyValues: zod_1.z.array(zod_1.z.string()),
+                    contextKeyType: zod_1.z.string().describe("Context key type: string, stringList, numeric, numericList, boolean, booleanList, ip, ipList, binary, binaryList, date, or dateList. Optional field.")
+                }))
+                    .describe("List of context entries for condition evaluation. Used to simulate request context like IP address, time, etc. Optional field."),
+            },
+        }, async ({ policySourceArn, policyInputList, actionNames, resourceArns, contextEntries }) => {
+            try {
+                const requestBody = { actionNames };
+                if (policySourceArn)
+                    requestBody.policySourceArn = policySourceArn;
+                if (policyInputList)
+                    requestBody.policyInputList = policyInputList;
+                if (resourceArns)
+                    requestBody.resourceArns = resourceArns;
+                if (contextEntries)
+                    requestBody.contextEntries = contextEntries;
+                const response = await axios_1.default.post(`http://localhost:3005/simulate-policy`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Policy simulation results: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error simulating policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= HEALTH CHECK =================
+        server.registerTool("check_iam_api_health", {
+            title: "Check_IAM_API_Health",
+            description: "Performs a health check on the IAM Management API server. Verifies API connectivity, AWS credentials, and service availability. Returns server status, AWS account information, and region details. Use this to troubleshoot connectivity issues.",
+            inputSchema: {},
+        }, async () => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/health`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `IAM API Health Check: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error checking IAM API health: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= PASSWORD POLICY =================
+        server.registerTool("get_account_password_policy", {
+            title: "Get_Account_Password_Policy",
+            description: "Retrieves the current password policy for the AWS account. The password policy defines requirements for IAM user passwords such as minimum length, character requirements, password expiration, and reuse restrictions. Useful for auditing security settings.",
+            inputSchema: {},
+        }, async () => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/account/password-policy`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Account password policy: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting account password policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("list_access_keys", {
+            title: "List_Access_Keys",
+            description: "Lists all access keys associated with the specified IAM user. Returns access key metadata including access key ID, status (Active/Inactive), and creation date. Useful for auditing user access keys and managing programmatic access.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user whose access keys to list. Example: 'john.doe' or 'api-user'. Required field."),
+            },
+        }, async ({ username }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/users/${username}/access-keys`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Access keys for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing access keys: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("update_access_key_status", {
+            title: "Update_Access_Key_Status",
+            description: "Updates the status of an existing access key to either Active or Inactive. Inactive access keys cannot be used to make API requests but are retained for potential reactivation. Use this to temporarily disable access without deleting the key permanently.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user who owns the access key. Example: 'john.doe'. Required field."),
+                accessKeyId: zod_1.z
+                    .string()
+                    .min(1, "Access key ID is required")
+                    .describe("The ID of the access key to update. This is the public part of the access key pair. Example: 'AKIAIOSFODNN7EXAMPLE'. Required field."),
+                status: zod_1.z
+                    .string()
+                    .describe("The new status for the access key. Must be either 'Active' or 'Inactive'. Active keys can be used for API requests, Inactive keys cannot. Required field."),
+            },
+        }, async ({ username, accessKeyId, status }) => {
+            try {
+                const response = await axios_1.default.put(`http://localhost:3005/users/${username}/access-keys/${accessKeyId}/status`, {
+                    status
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Access key status updated for ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error updating access key status: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_access_key", {
+            title: "Delete_Access_Key",
+            description: "Permanently deletes an access key for the specified IAM user. This action cannot be undone. The access key will immediately stop working for all API requests. Use this when access keys are no longer needed or have been compromised.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user who owns the access key. Example: 'john.doe'. Required field."),
+                accessKeyId: zod_1.z
+                    .string()
+                    .min(1, "Access key ID is required")
+                    .describe("The ID of the access key to delete permanently. Example: 'AKIAIOSFODNN7EXAMPLE'. Required field."),
+            },
+        }, async ({ username, accessKeyId }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/users/${username}/access-keys/${accessKeyId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Access key deleted for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting access key: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= INLINE POLICIES - USERS =================
+        server.registerTool("list_user_inline_policies", {
+            title: "List_User_Inline_Policies",
+            description: "Lists all inline policies directly attached to the specified IAM user. Inline policies are policies that exist only on the entity they are attached to, unlike managed policies which can be shared across multiple entities. Useful for auditing user-specific permissions.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user whose inline policies to list. Example: 'john.doe' or 'developer-user'. Required field."),
+            },
+        }, async ({ username }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/users/${username}/policies/inline`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policies for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing user inline policies: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_user_inline_policy", {
+            title: "Get_User_Inline_Policy",
+            description: "Retrieves the policy document for a specific inline policy attached to an IAM user. Returns the complete policy document in JSON format, showing all permissions, actions, resources, and conditions defined in the policy.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user who owns the inline policy. Example: 'john.doe'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name of the inline policy to retrieve. Example: 'S3ReadOnlyAccess' or 'CustomDatabasePolicy'. Required field."),
+            },
+        }, async ({ username, policyName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/users/${username}/policies/inline/${policyName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting user inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("create_update_user_inline_policy", {
+            title: "Create_Update_User_Inline_Policy",
+            description: "Creates a new inline policy or updates an existing inline policy for the specified IAM user. If the policy name already exists, it will be overwritten. The policy document must be valid JSON defining permissions, actions, resources, and conditions.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user to attach the inline policy to. Example: 'john.doe'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name for the inline policy. Must be unique within the user's inline policies. Example: 'S3ReadOnlyAccess'. Required field."),
+                policyDocument: zod_1.z
+                    .string()
+                    .min(1, "Policy document is required")
+                    .describe("The policy document in JSON string format. Must be valid IAM policy JSON containing Version, Statement, and other policy elements. Required field."),
+            },
+        }, async ({ username, policyName, policyDocument }) => {
+            try {
+                const response = await axios_1.default.put(`http://localhost:3005/users/${username}/policies/inline/${policyName}`, {
+                    policyDocument
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} created/updated for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating/updating user inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_user_inline_policy", {
+            title: "Delete_User_Inline_Policy",
+            description: "Permanently deletes an inline policy from the specified IAM user. This action cannot be undone and will immediately remove all permissions granted by this policy. The user will lose access to any resources or actions that were only permitted by this policy.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user from whom to delete the inline policy. Example: 'john.doe'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name of the inline policy to delete permanently. Example: 'OldS3Policy'. Required field."),
+            },
+        }, async ({ username, policyName }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/users/${username}/policies/inline/${policyName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} deleted from user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting user inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= INLINE POLICIES - ROLES =================
+        server.registerTool("list_role_inline_policies", {
+            title: "List_Role_Inline_Policies",
+            description: "Lists all inline policies directly attached to the specified IAM role. Inline policies are role-specific and cannot be shared with other entities. Useful for auditing role permissions and understanding role-specific access grants.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role whose inline policies to list. Example: 'EC2-S3-Access-Role' or 'LambdaExecutionRole'. Required field."),
+            },
+        }, async ({ roleName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/roles/${roleName}/policies/inline`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policies for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing role inline policies: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_role_inline_policy", {
+            title: "Get_Role_Inline_Policy",
+            description: "Retrieves the policy document for a specific inline policy attached to an IAM role. Returns the complete policy document showing all permissions, actions, resources, and conditions that the role can perform through this policy.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role that owns the inline policy. Example: 'EC2-S3-Access-Role'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name of the inline policy to retrieve. Example: 'S3BucketAccess' or 'CloudWatchLogs'. Required field."),
+            },
+        }, async ({ roleName, policyName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/roles/${roleName}/policies/inline/${policyName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting role inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("create_update_role_inline_policy", {
+            title: "Create_Update_Role_Inline_Policy",
+            description: "Creates a new inline policy or updates an existing inline policy for the specified IAM role. If the policy name already exists, it will be replaced. Use this to grant specific permissions that are unique to this role.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role to attach the inline policy to. Example: 'EC2-S3-Access-Role'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name for the inline policy. Must be unique within the role's inline policies. Example: 'S3BucketAccess'. Required field."),
+                policyDocument: zod_1.z
+                    .string()
+                    .min(1, "Policy document is required")
+                    .describe("The policy document in JSON string format. Must be valid IAM policy JSON with proper syntax and structure. Required field."),
+            },
+        }, async ({ roleName, policyName, policyDocument }) => {
+            try {
+                const response = await axios_1.default.put(`http://localhost:3005/roles/${roleName}/policies/inline/${policyName}`, {
+                    policyDocument
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} created/updated for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating/updating role inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_role_inline_policy", {
+            title: "Delete_Role_Inline_Policy",
+            description: "Permanently deletes an inline policy from the specified IAM role. This action immediately removes the permissions granted by this policy. Any resources or actions that were only accessible through this policy will become inaccessible to the role.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role from which to delete the inline policy. Example: 'EC2-S3-Access-Role'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name of the inline policy to delete permanently. Example: 'OldS3BucketPolicy'. Required field."),
+            },
+        }, async ({ roleName, policyName }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/roles/${roleName}/policies/inline/${policyName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} deleted from role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting role inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= INLINE POLICIES - GROUPS =================
+        server.registerTool("list_group_inline_policies", {
+            title: "List_Group_Inline_Policies",
+            description: "Lists all inline policies directly attached to the specified IAM group. Group inline policies apply to all users who are members of the group. Useful for managing shared permissions across multiple users in a team or department.",
+            inputSchema: {
+                groupName: zod_1.z
+                    .string()
+                    .min(1, "Group name is required")
+                    .describe("The name of the IAM group whose inline policies to list. Example: 'Developers' or 'Administrators'. Required field."),
+            },
+        }, async ({ groupName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/groups/${groupName}/policies/inline`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policies for group ${groupName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing group inline policies: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_group_inline_policy", {
+            title: "Get_Group_Inline_Policy",
+            description: "Retrieves the policy document for a specific inline policy attached to an IAM group. Shows the permissions that will be inherited by all users who are members of this group.",
+            inputSchema: {
+                groupName: zod_1.z
+                    .string()
+                    .min(1, "Group name is required")
+                    .describe("The name of the IAM group that owns the inline policy. Example: 'Developers'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name of the inline policy to retrieve. Example: 'DeveloperS3Access' or 'TeamPolicy'. Required field."),
+            },
+        }, async ({ groupName, policyName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/groups/${groupName}/policies/inline/${policyName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} for group ${groupName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting group inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("create_update_group_inline_policy", {
+            title: "Create_Update_Group_Inline_Policy",
+            description: "Creates a new inline policy or updates an existing inline policy for the specified IAM group. All users who are members of this group will inherit the permissions defined in this policy. If the policy exists, it will be overwritten.",
+            inputSchema: {
+                groupName: zod_1.z
+                    .string()
+                    .min(1, "Group name is required")
+                    .describe("The name of the IAM group to attach the inline policy to. Example: 'Developers'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name for the inline policy. Must be unique within the group's inline policies. Example: 'DeveloperS3Access'. Required field."),
+                policyDocument: zod_1.z
+                    .string()
+                    .min(1, "Policy document is required")
+                    .describe("The policy document in JSON string format. Must contain valid IAM policy syntax with Version and Statement elements. Required field."),
+            },
+        }, async ({ groupName, policyName, policyDocument }) => {
+            try {
+                const response = await axios_1.default.put(`http://localhost:3005/groups/${groupName}/policies/inline/${policyName}`, {
+                    policyDocument
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} created/updated for group ${groupName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating/updating group inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_group_inline_policy", {
+            title: "Delete_Group_Inline_Policy",
+            description: "Permanently deletes an inline policy from the specified IAM group. This will immediately remove the permissions from all users who are members of this group. The action cannot be undone.",
+            inputSchema: {
+                groupName: zod_1.z
+                    .string()
+                    .min(1, "Group name is required")
+                    .describe("The name of the IAM group from which to delete the inline policy. Example: 'Developers'. Required field."),
+                policyName: zod_1.z
+                    .string()
+                    .min(1, "Policy name is required")
+                    .describe("The name of the inline policy to delete permanently. Example: 'OldDeveloperPolicy'. Required field."),
+            },
+        }, async ({ groupName, policyName }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/groups/${groupName}/policies/inline/${policyName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Inline policy ${policyName} deleted from group ${groupName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting group inline policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= POLICY VERSIONS & DOCUMENTS =================
+        server.registerTool("list_policy_versions", {
+            title: "List_Policy_Versions",
+            description: "Lists all versions of a managed IAM policy. Each policy can have up to 5 versions, with one being the default active version. Useful for tracking policy changes over time and managing policy rollbacks.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The Amazon Resource Name (ARN) of the managed policy. Must start with 'arn:aws:iam::'. Example: 'arn:aws:iam::123456789012:policy/MyPolicy'. Required field."),
+            },
+        }, async ({ policyArn }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.get(`http://localhost:3005/policies/${encodedArn}/versions`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Policy versions for ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing policy versions: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_policy_version", {
+            title: "Get_Policy_Version",
+            description: "Retrieves the policy document for a specific version of a managed IAM policy. Returns the complete policy document showing the permissions that were defined in that particular version.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy. Must be a valid IAM policy ARN. Example: 'arn:aws:iam::123456789012:policy/MyPolicy'. Required field."),
+                versionId: zod_1.z
+                    .string()
+                    .min(1, "Version ID is required")
+                    .describe("The version ID to set as default. Format is 'v1', 'v2', etc. Example: 'v2' to make version 2 the default. Required field."),
+            },
+        }, async ({ policyArn, versionId }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.put(`http://localhost:3005/policies/${encodedArn}/default-version`, {
+                    versionId
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Default policy version set for ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error setting default policy version: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_policy_version", {
+            title: "Delete_Policy_Version",
+            description: "Permanently deletes a specific version of a managed IAM policy. You cannot delete the default version - you must first set a different version as default. This action cannot be undone. Use this to clean up old policy versions that are no longer needed.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy. Example: 'arn:aws:iam::123456789012:policy/MyPolicy'. Required field."),
+                versionId: zod_1.z
+                    .string()
+                    .min(1, "Version ID is required")
+                    .describe("The version ID to delete. Cannot be the default version. Example: 'v3' to delete version 3. Required field."),
+            },
+        }, async ({ policyArn, versionId }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.delete(`http://localhost:3005/policies/${encodedArn}/versions/${versionId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Policy version ${versionId} deleted from ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting policy version: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= TRUST POLICY UPDATES =================
+        server.registerTool("get_role_trust_policy", {
+            title: "Get_Role_Trust_Policy",
+            description: "Retrieves the trust policy (assume role policy) for the specified IAM role. The trust policy defines which entities can assume the role and under what conditions. This is different from permission policies which define what the role can do once assumed.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role whose trust policy to retrieve. Example: 'EC2-S3-Access-Role' or 'LambdaExecutionRole'. Required field."),
+            },
+        }, async ({ roleName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/roles/${roleName}/trust-policy`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Trust policy for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting role trust policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("update_role_trust_policy", {
+            title: "Update_Role_Trust_Policy",
+            description: "Updates the trust policy (assume role policy) for the specified IAM role. The trust policy controls which entities can assume the role. This immediately affects who can assume the role and should be done carefully as it impacts access control.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role whose trust policy to update. Example: 'EC2-S3-Access-Role'. Required field."),
+                assumeRolePolicyDocument: zod_1.z
+                    .string()
+                    .min(1, "Trust policy document is required")
+                    .describe("The new trust policy document in JSON string format. Must contain valid trust policy syntax with Principal, Action, and other trust policy elements. Required field."),
+            },
+        }, async ({ roleName, assumeRolePolicyDocument }) => {
+            try {
+                const response = await axios_1.default.put(`http://localhost:3005/roles/${roleName}/trust-policy`, {
+                    assumeRolePolicyDocument
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Trust policy updated for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error updating role trust policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("update_role_properties", {
+            title: "Update_Role_Properties",
+            description: "Updates basic properties of an IAM role such as description and maximum session duration. The maximum session duration controls how long temporary credentials issued for this role remain valid. Use this to modify role metadata without changing permissions.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role to update. Example: 'EC2-S3-Access-Role'. Required field."),
+                description: zod_1.z
+                    .string()
+                    .describe("New description for the role. Helps document the role's purpose. Optional field."),
+                maxSessionDuration: zod_1.z
+                    .number()
+                    .describe("Maximum session duration in seconds for temporary credentials. Must be between 3600 (1 hour) and 43200 (12 hours). Optional field."),
+            },
+        }, async ({ roleName, description, maxSessionDuration }) => {
+            try {
+                const requestBody = {};
+                if (description !== undefined)
+                    requestBody.description = description;
+                if (maxSessionDuration !== undefined)
+                    requestBody.maxSessionDuration = maxSessionDuration;
+                const response = await axios_1.default.put(`http://localhost:3005/roles/${roleName}`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Role ${roleName} properties updated: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error updating role properties: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= TAGS MANAGEMENT =================
+        server.registerTool("tag_user", {
+            title: "Tag_User",
+            description: "Adds one or more tags to an IAM user. Tags are key-value pairs that help organize and categorize AWS resources. Use tags for cost allocation, access control, resource organization, and automation. Tags are case-sensitive and can be used in policies for attribute-based access control.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user to tag. Example: 'john.doe' or 'service-account'. Required field."),
+                tags: zod_1.z
+                    .array(zod_1.z.object({
+                    key: zod_1.z.string().min(1, "Tag key is required"),
+                    value: zod_1.z.string().min(1, "Tag value is required")
+                }))
+                    .describe("Array of tag objects, each containing 'key' and 'value' properties. Example: [{'key': 'Department', 'value': 'Engineering'}, {'key': 'Project', 'value': 'WebApp'}]. Required field."),
+            },
+        }, async ({ username, tags }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3005/users/${username}/tags`, { tags });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags added to user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error tagging user: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("list_user_tags", {
+            title: "List_User_Tags",
+            description: "Lists all tags associated with the specified IAM user. Returns tag key-value pairs that can be used for resource organization, cost tracking, and access control policies. Useful for auditing resource tagging and managing tag-based permissions.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user whose tags to list. Example: 'john.doe'. Required field."),
+            },
+        }, async ({ username }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/users/${username}/tags`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing user tags: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("untag_user", {
+            title: "Untag_User",
+            description: "Removes one or more tags from an IAM user by specifying the tag keys. This will permanently delete the specified tags from the user. Be careful when removing tags as they may be used in access control policies or for resource organization.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user from whom to remove tags. Example: 'john.doe'. Required field."),
+                tagKeys: zod_1.z
+                    .array(zod_1.z.string())
+                    .describe("Array of tag keys to remove. Only the keys are needed, not the values. Example: ['Department', 'Project']. Required field."),
+            },
+        }, async ({ username, tagKeys }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/users/${username}/tags`, { data: { tagKeys } });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags removed from user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error untagging user: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("tag_role", {
+            title: "Tag_Role",
+            description: "Adds one or more tags to an IAM role. Role tags can be used for resource organization, cost allocation, and implementing attribute-based access control (ABAC). Tags on roles are particularly useful for controlling which entities can assume the role based on tag matching.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role to tag. Example: 'EC2-S3-Access-Role' or 'LambdaExecutionRole'. Required field."),
+                tags: zod_1.z
+                    .array(zod_1.z.object({
+                    key: zod_1.z.string().min(1, "Tag key is required"),
+                    value: zod_1.z.string().min(1, "Tag value is required")
+                }))
+                    .describe("Array of tag objects with 'key' and 'value' properties. Example: [{'key': 'Environment', 'value': 'Production'}, {'key': 'Application', 'value': 'WebServer'}]. Required field."),
+            },
+        }, async ({ roleName, tags }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3005/roles/${roleName}/tags`, { tags });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags added to role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error tagging role: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("list_role_tags", {
+            title: "List_Role_Tags",
+            description: "Lists all tags associated with the specified IAM role. Role tags are important for understanding role categorization, implementing tag-based access controls, and managing role permissions based on attributes.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role whose tags to list. Example: 'EC2-S3-Access-Role'. Required field."),
+            },
+        }, async ({ roleName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/roles/${roleName}/tags`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing role tags: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("untag_role", {
+            title: "Untag_Role",
+            description: "Removes one or more tags from an IAM role by specifying the tag keys. This permanently deletes the specified tags. Be cautious as role tags may be used in trust policies or access control decisions.",
+            inputSchema: {
+                roleName: zod_1.z
+                    .string()
+                    .min(1, "Role name is required")
+                    .describe("The name of the IAM role from which to remove tags. Example: 'EC2-S3-Access-Role'. Required field."),
+                tagKeys: zod_1.z
+                    .array(zod_1.z.string())
+                    .describe("Array of tag keys to remove from the role. Example: ['Environment', 'Application']. Required field."),
+            },
+        }, async ({ roleName, tagKeys }) => {
+            try {
+                const response = await axios_1.default.delete(`http://localhost:3005/roles/${roleName}/tags`, { data: { tagKeys } });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags removed from role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error untagging role: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("tag_policy", {
+            title: "Tag_Policy",
+            description: "Adds one or more tags to a managed IAM policy. Policy tags help organize policies, track ownership, and implement governance controls. Tags can be used to categorize policies by department, application, or compliance requirements.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy to tag. Must start with 'arn:aws:iam::'. Example: 'arn:aws:iam::123456789012:policy/MyCustomPolicy'. Required field."),
+                tags: zod_1.z
+                    .array(zod_1.z.object({
+                    key: zod_1.z.string().min(1, "Tag key is required"),
+                    value: zod_1.z.string().min(1, "Tag value is required")
+                }))
+                    .describe("Array of tag objects with 'key' and 'value' properties. Example: [{'key': 'Owner', 'value': 'SecurityTeam'}, {'key': 'Purpose', 'value': 'S3Access'}]. Required field."),
+            },
+        }, async ({ policyArn, tags }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.post(`http://localhost:3005/policies/${encodedArn}/tags`, { tags });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags added to policy ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error tagging policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("list_policy_tags", {
+            title: "List_Policy_Tags",
+            description: "Lists all tags associated with a managed IAM policy. Policy tags are useful for understanding policy categorization, ownership, and governance. They help organize large numbers of policies in complex AWS environments.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy whose tags to list. Example: 'arn:aws:iam::123456789012:policy/MyCustomPolicy'. Required field."),
+            },
+        }, async ({ policyArn }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.get(`http://localhost:3005/policies/${encodedArn}/tags`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags for policy ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing policy tags: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("untag_policy", {
+            title: "Untag_Policy",
+            description: "Removes one or more tags from a managed IAM policy by specifying the tag keys. This permanently deletes the specified tags from the policy. Consider the impact on policy organization and governance before removing tags.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy from which to remove tags. Example: 'arn:aws:iam::123456789012:policy/MyCustomPolicy'. Required field."),
+                tagKeys: zod_1.z
+                    .array(zod_1.z.string())
+                    .describe("Array of tag keys to remove from the policy. Example: ['Owner', 'Purpose']. Required field."),
+            },
+        }, async ({ policyArn, tagKeys }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.delete(`http://localhost:3005/policies/${encodedArn}/tags`, { data: { tagKeys } });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Tags removed from policy ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error untagging policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // ================= MFA DEVICES MANAGEMENT =================
+        server.registerTool("create_virtual_mfa_device", {
+            title: "Create_Virtual_MFA_Device",
+            description: "Creates a new virtual Multi-Factor Authentication (MFA) device. Virtual MFA devices generate time-based one-time passwords (TOTP) and can be used with authenticator apps like Google Authenticator or Authy. Returns a QR code and secret key for setup.",
+            inputSchema: {
+                virtualMFADeviceName: zod_1.z
+                    .string()
+                    .min(1, "Virtual MFA device name is required")
+                    .describe("The name for the virtual MFA device. Should be descriptive and unique. Example: 'john-doe-phone' or 'admin-backup-mfa'. Required field."),
+                path: zod_1.z
+                    .string()
+                    .describe("The path for the virtual MFA device. Must start and end with '/'. Optional field, defaults to '/'."),
+            },
+        }, async ({ virtualMFADeviceName, path }) => {
+            try {
+                const requestBody = { virtualMFADeviceName };
+                if (path)
+                    requestBody.path = path;
+                const response = await axios_1.default.post(`http://localhost:3005/mfa/virtual`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Virtual MFA device created: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating virtual MFA device: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("enable_user_mfa_device", {
+            title: "Enable_User_MFA_Device",
+            description: "Enables a Multi-Factor Authentication (MFA) device for an IAM user. Requires two consecutive authentication codes from the MFA device to prove the user has access to it. Once enabled, the user must provide MFA codes for certain operations.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user for whom to enable the MFA device. Example: 'john.doe'. Required field."),
+                serialNumber: zod_1.z
+                    .string()
+                    .min(1, "Serial number is required")
+                    .describe("The serial number of the MFA device to enable. For virtual devices, this is the ARN. Example: 'arn:aws:iam::123456789012:mfa/john-doe-phone'. Required field."),
+                authenticationCode1: zod_1.z
+                    .string()
+                    .describe("The first authentication code from the MFA device. Must be exactly 6 digits from the current time window. Required field."),
+                authenticationCode2: zod_1.z
+                    .string()
+                    .describe("The second authentication code from the MFA device. Must be exactly 6 digits from the next time window (usually 30 seconds later). Required field."),
+            },
+        }, async ({ username, serialNumber, authenticationCode1, authenticationCode2 }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3005/users/${username}/mfa/enable`, {
+                    serialNumber,
+                    authenticationCode1,
+                    authenticationCode2
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `MFA device enabled for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error enabling MFA device: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("list_user_mfa_devices", {
+            title: "List_User_MFA_Devices",
+            description: "Lists all Multi-Factor Authentication (MFA) devices associated with the specified IAM user. Shows device serial numbers, enable dates, and device status. Useful for auditing MFA usage and managing user authentication requirements.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user whose MFA devices to list. Example: 'john.doe'. Required field."),
+            },
+        }, async ({ username }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3005/users/${username}/mfa`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `MFA devices for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error listing user MFA devices: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("deactivate_user_mfa_device", {
+            title: "Deactivate_User_MFA_Device",
+            description: "Deactivates an MFA device for the specified IAM user. The device will no longer be required for authentication, but it remains associated with the user and can be reactivated. Use this when temporarily disabling MFA or troubleshooting device issues.",
+            inputSchema: {
+                username: zod_1.z
+                    .string()
+                    .min(1, "Username is required")
+                    .describe("The name of the IAM user whose MFA device to deactivate. Example: 'john.doe'. Required field."),
+                serialNumber: zod_1.z
+                    .string()
+                    .min(1, "Serial number is required")
+                    .describe("The serial number of the MFA device to deactivate. Example: 'arn:aws:iam::123456789012:mfa/john-doe-phone'. Required field."),
+            },
+        }, async ({ username, serialNumber }) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3005/users/${username}/mfa/deactivate`, {
+                    serialNumber
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `MFA device deactivated for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deactivating MFA device: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("delete_virtual_mfa_device", {
+            title: "Delete_Virtual_MFA_Device",
+            description: "Permanently deletes a virtual MFA device. The device must not be assigned to any user before deletion. Once deleted, the device cannot be recovered and a new device must be created if MFA is needed again. Use this to clean up unused MFA devices.",
+            inputSchema: {
+                serialNumber: zod_1.z
+                    .string()
+                    .min(1, "Serial number is required")
+                    .describe("The serial number of the virtual MFA device to delete. Must not be assigned to any user. Example: 'arn:aws:iam::123456789012:mfa/unused-mfa-device'. Required field."),
+            },
+        }, async ({ serialNumber }) => {
+            try {
+                const encodedSerial = encodeURIComponent(serialNumber);
+                const response = await axios_1.default.delete(`http://localhost:3005/mfa/virtual/${encodedSerial}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Virtual MFA device deleted: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error deleting virtual MFA device: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("get_current_policy_document", {
+            title: "Get_Current_Policy_Document",
+            description: "Retrieves the policy document for the default (currently active) version of a managed IAM policy. This is the version that is currently being used for access control decisions.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy whose current document to retrieve. Example: 'arn:aws:iam::123456789012:policy/MyPolicy'. Required field."),
+            },
+        }, async ({ policyArn }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.get(`http://localhost:3005/policies/${encodedArn}/document`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Current policy document for ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error getting current policy document: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("create_policy_version", {
+            title: "Create_Policy_Version",
+            description: "Creates a new version of an existing managed IAM policy. You can optionally set the new version as the default active version. Each policy can have up to 5 versions. Use this to update policy permissions while maintaining version history.",
+            inputSchema: {
+                policyArn: zod_1.z
+                    .string()
+                    .min(1, "Policy ARN is required")
+                    .describe("The ARN of the managed policy to create a new version for. Example: 'arn:aws:iam::123456789012:policy/MyPolicy'. Required field."),
+                policyDocument: zod_1.z
+                    .string()
+                    .min(1, "Policy document is required")
+                    .describe("The new policy document in JSON string format. Must be valid IAM policy JSON. Required field."),
+                setAsDefault: zod_1.z
+                    .boolean()
+                    .describe("Whether to set this new version as the default active version. If true, this version will immediately become active. If false, it will be created but not activated. Optional field, defaults to false."),
+            },
+        }, async ({ policyArn, policyDocument, setAsDefault }) => {
+            try {
+                const encodedArn = encodeURIComponent(policyArn);
+                const response = await axios_1.default.post(`http://localhost:3005/policies/${encodedArn}/versions`, {
+                    policyDocument,
+                    setAsDefault
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `New policy version created for ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating policy version: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        server.registerTool("update_account_password_policy", {
+            title: "Update_Account_Password_Policy",
+            description: "Updates the password policy for the AWS account. This policy applies to all IAM users in the account and defines password requirements including length, complexity, expiration, and reuse rules. Use this to enforce security standards across the organization.",
+            inputSchema: {
+                minimumPasswordLength: zod_1.z
+                    .number()
+                    .describe("Minimum number of characters required in passwords. Must be between 6 and 128. Optional field."),
+                requireSymbols: zod_1.z
+                    .boolean()
+                    .describe("Whether passwords must contain at least one symbol character (!@#$%^&*). Optional field."),
+                requireNumbers: zod_1.z
+                    .boolean()
+                    .describe("Whether passwords must contain at least one numeric character (0-9). Optional field."),
+                requireUppercaseCharacters: zod_1.z
+                    .boolean()
+                    .describe("Whether passwords must contain at least one uppercase character (A-Z). Optional field."),
+                requireLowercaseCharacters: zod_1.z
+                    .boolean()
+                    .describe("Whether passwords must contain at least one lowercase character (a-z). Optional field."),
+                allowUsersToChangePassword: zod_1.z
+                    .boolean()
+                    .describe("Whether users are allowed to change their own passwords. Optional field."),
+                maxPasswordAge: zod_1.z
+                    .number()
+                    .describe("Maximum age of passwords in days before they expire. Must be between 1 and 1095 days. Optional field."),
+                passwordReusePrevention: zod_1.z
+                    .number()
+                    .describe("Number of previous passwords that users are prevented from reusing. Must be between 1 and 24. Optional field."),
+                hardExpiry: zod_1.z
+                    .boolean()
+                    .describe("Whether users are prevented from setting a new password after their password expires. Optional field."),
+            },
+        }, async ({ minimumPasswordLength, requireSymbols, requireNumbers, requireUppercaseCharacters, requireLowercaseCharacters, allowUsersToChangePassword, maxPasswordAge, passwordReusePrevention, hardExpiry }) => {
+            try {
+                const requestBody = {};
+                if (minimumPasswordLength !== undefined)
+                    requestBody.minimumPasswordLength = minimumPasswordLength;
+                if (requireSymbols !== undefined)
+                    requestBody.requireSymbols = requireSymbols;
+                if (requireNumbers !== undefined)
+                    requestBody.requireNumbers = requireNumbers;
+                if (requireUppercaseCharacters !== undefined)
+                    requestBody.requireUppercaseCharacters = requireUppercaseCharacters;
+                if (requireLowercaseCharacters !== undefined)
+                    requestBody.requireLowercaseCharacters = requireLowercaseCharacters;
+                if (allowUsersToChangePassword !== undefined)
+                    requestBody.allowUsersToChangePassword = allowUsersToChangePassword;
+                if (maxPasswordAge !== undefined)
+                    requestBody.maxPasswordAge = maxPasswordAge;
+                if (passwordReusePrevention !== undefined)
+                    requestBody.passwordReusePrevention = passwordReusePrevention;
+                if (hardExpiry !== undefined)
+                    requestBody.hardExpiry = hardExpiry;
+                const response = await axios_1.default.put(`http://localhost:3005/account/password-policy`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Account password policy updated: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error updating account password policy: ${error.response?.data?.error || error.message}` }],
+                };
+            }
+        });
+        // 1. Login
+        server.registerTool("login", {
+            title: "Login",
+            description: "Authenticate with Prowler API using email and password. Must be called first before using any other endpoints. Stores the JWT token for subsequent requests.",
+            inputSchema: {
+                email: zod_1.z
+                    .string()
+                    .min(1, "Email is required")
+                    .describe("Your Prowler account email address. Example: 'user@company.com'. Required field."),
+                password: zod_1.z
+                    .string()
+                    .min(1, "Password is required")
+                    .describe("Your Prowler account password. Required field."),
+                tenant_id: zod_1.z
+                    .string()
+                    .describe("Tenant ID. Leave empty string if not needed. If not provided, will use the first tenant associated with your account."),
+            }
+        }, async ({ email, password, tenant_id }) => {
+            try {
+                const requestBody = { email, password };
+                if (tenant_id && tenant_id.trim()) {
+                    requestBody.tenant_id = tenant_id;
+                }
+                const response = await axios_1.default.post(`http://localhost:3006/login`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Login successful. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error during login: ${error.message}` }],
+                };
+            }
+        });
+        // 2. Get all scans
+        server.registerTool("get_scans", {
+            title: "Get_Scans",
+            description: "Retrieves a list of all security scans with options for filtering by various criteria such as provider, state, or date range.",
+            inputSchema: {
+                provider: zod_1.z
+                    .string()
+                    .describe("Filter by provider UUID. Leave empty string for no filter. Example: 'abc123-def456-ghi789'."),
+                state: zod_1.z
+                    .string()
+                    .describe("Filter by scan state. Leave empty string for no filter. Valid values: available, scheduled, executing, completed, failed, cancelled."),
+                limit: zod_1.z
+                    .string()
+                    .describe("Number of results to return per page. Leave empty string for default. Maximum 100."),
+            }
+        }, async ({ provider, state, limit }) => {
+            try {
+                const params = {};
+                if (provider && provider.trim())
+                    params['filter[provider]'] = provider;
+                if (state && state.trim())
+                    params['filter[state]'] = state;
+                if (limit && limit.trim())
+                    params['page[size]'] = parseInt(limit);
+                const response = await axios_1.default.get(`http://localhost:3006/scans`, { params });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Retrieved scans. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error retrieving scans: ${error.message}` }],
+                };
+            }
+        });
+        // 3. Create new scan
+        server.registerTool("create_scan", {
+            title: "Create_Scan",
+            description: "Triggers a manual security scan for a specific provider. The scan will analyze the provider's resources and generate security findings.",
+            inputSchema: {
+                providerId: zod_1.z
+                    .string()
+                    .min(1, "Provider ID is required")
+                    .describe("The UUID of the provider to scan. Must match an existing provider ID exactly. Example: 'abc123-def456-ghi789'. Required field."),
+                name: zod_1.z
+                    .string()
+                    .describe("Custom name for the scan. Leave empty string for default name. Example: 'Weekly Security Scan'."),
+            }
+        }, async ({ providerId, name }) => {
+            try {
+                const requestBody = {
+                    data: {
+                        type: 'scans',
+                        relationships: {
+                            provider: {
+                                data: {
+                                    id: providerId,
+                                    type: 'providers'
+                                }
+                            }
+                        }
+                    }
+                };
+                if (name && name.trim()) {
+                    requestBody.data.attributes = { name };
+                }
+                const response = await axios_1.default.post(`http://localhost:3006/scans`, requestBody);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Created scan for provider ${providerId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error creating scan: ${error.message}` }],
+                };
+            }
+        });
+        // 4. Get specific scan
+        server.registerTool("get_scan", {
+            title: "Get_Scan",
+            description: "Retrieves detailed information about a specific security scan by its ID, including status, progress, and results.",
+            inputSchema: {
+                scanId: zod_1.z
+                    .string()
+                    .min(1, "Scan ID is required")
+                    .describe("The UUID of the scan to retrieve. Must match the scan ID exactly. Example: 'abc123-def456-ghi789'. Required field."),
+            }
+        }, async ({ scanId }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3006/scans/${scanId}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Retrieved scan ${scanId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error retrieving scan: ${error.message}` }],
+                };
+            }
+        });
+        // 6. Get scan report
+        server.registerTool("get_scan_report", {
+            title: "Get_Scan_Report",
+            description: "Downloads a ZIP file containing the complete scan report. The report includes detailed findings and compliance information.",
+            inputSchema: {
+                scanId: zod_1.z
+                    .string()
+                    .min(1, "Scan ID is required")
+                    .describe("The UUID of the scan to get the report for. Must match the scan ID exactly. Example: 'abc123-def456-ghi789'. Required field."),
+            }
+        }, async ({ scanId }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3006/scans/${scanId}/report`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Retrieved scan report for ${scanId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error retrieving scan report: ${error.message}` }],
+                };
+            }
+        });
+        // 7. Get compliance report
+        server.registerTool("get_compliance_report", {
+            title: "Get_Compliance_Report",
+            description: "Downloads a specific compliance report as a CSV file. Compliance reports show how well resources adhere to security frameworks like CIS, NIST, etc.",
+            inputSchema: {
+                scanId: zod_1.z
+                    .string()
+                    .min(1, "Scan ID is required")
+                    .describe("The UUID of the scan to get the compliance report for. Must match the scan ID exactly. Example: 'abc123-def456-ghi789'. Required field."),
+                complianceName: zod_1.z
+                    .string()
+                    .min(1, "Compliance name is required")
+                    .describe("The name of the compliance framework report to download. Example: 'cis_1.4_aws' or 'nist_csf'. Required field."),
+            }
+        }, async ({ scanId, complianceName }) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3006/scans/${scanId}/compliance/${complianceName}`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Retrieved compliance report ${complianceName} for scan ${scanId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error retrieving compliance report: ${error.message}` }],
+                };
+            }
+        });
+        // 8. Logout
+        server.registerTool("logout", {
+            title: "Logout",
+            description: "Clears the stored authentication token and logs out from the Prowler API. After logout, you must login again to use other endpoints.",
+            inputSchema: {}
+        }, async ({}) => {
+            try {
+                const response = await axios_1.default.post(`http://localhost:3006/logout`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Logout successful. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error during logout: ${error.message}` }],
+                };
+            }
+        });
+        // 9. Check token status
+        server.registerTool("check_auth_status", {
+            title: "Check_Auth_Status",
+            description: "Checks the current authentication status to see if you're logged in and have a valid token for making API requests.",
+            inputSchema: {}
+        }, async ({}) => {
+            try {
+                const response = await axios_1.default.get(`http://localhost:3006/token-status`);
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: `Auth status check. Response: ${JSON.stringify(response.data, null, 2)}`,
+                        },
+                    ],
+                };
+            }
+            catch (error) {
+                return {
+                    content: [{ type: "text", text: `Error checking auth status: ${error.message}` }],
+                };
+            }
+        });
+        ////////////////////////////////////////////////////////////
         await server.connect(transport);
     }
     else {

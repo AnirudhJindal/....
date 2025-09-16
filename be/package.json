@@ -20,21 +20,25 @@
     "@aws-sdk/client-iam": "^3.888.0",
     "@aws-sdk/client-identitystore": "^3.888.0",
     "@aws-sdk/client-organizations": "^3.888.0",
+    "@aws-sdk/client-securityhub": "^3.888.0",
     "@aws-sdk/client-sso-admin": "^3.888.0",
     "@aws-sdk/client-sts": "^3.888.0",
     "@modelcontextprotocol/sdk": "^1.17.5",
     "@types/axios": "^0.9.36",
     "@types/cors": "^2.8.19",
-    "@types/dotenv": "^6.1.1",
-    "@types/express": "^5.0.3",
-    "axios": "^1.11.0",
+    "axios": "^1.12.2",
     "cors": "^2.8.5",
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@types/node": "^24.3.2",
+    "@types/dotenv": "^6.1.1",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.4.0",
+    "nodemon": "^3.1.10",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.2"
   }
 }

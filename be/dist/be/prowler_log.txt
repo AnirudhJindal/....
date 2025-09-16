@@ -1,0 +1,13 @@
+
+2025-09-16 00:45:42,548 [File: aws_provider.py:1205] 	[Module: aws_provider]	 CRITICAL: EndpointConnectionError[1171]: Could not connect to the endpoint URL: "https://sts.us-east-1.amazonaws.com/"
+
+2025-09-16 00:45:42,548 [File: provider.py:280] 	[Module: provider]	 CRITICAL: EndpointConnectionError[163]: Could not connect to the endpoint URL: "https://sts.us-east-1.amazonaws.com/"
+[1;92m                         _
+ _ __  _ __ _____      _| | ___ _ __
+| '_ \| '__/ _ \ \ /\ / / |/ _ \ '__|
+| |_) | | | (_) \ V  V /| |  __/ |
+| .__/|_|  \___/ \_/\_/ |_|\___|_|v5.12.1
+|_|[34m the handy multi-cloud security tool
+
+[33mDate: 2025-09-16 00:45:29[0m
+

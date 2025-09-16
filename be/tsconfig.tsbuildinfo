@@ -1,1 +1,1 @@
-{"root":["./src/be/index.ts","./src/be/index2.ts","./src/mcp-be/index.ts"],"errors":true,"version":"5.9.2"}
+{"root":["./src/be/index.ts","./src/be/index2.ts","./src/be/index3.ts","./src/be/index4.ts","./src/be/sccaner.ts","./src/mcp-be/index.ts"],"errors":true,"version":"5.9.2"}
