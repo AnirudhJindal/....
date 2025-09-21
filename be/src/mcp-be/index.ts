@@ -15,7 +15,7 @@ const app = express();
 
 
 app.use(cors({
-    origin: '*',
+    origin: '*' ,
     exposedHeaders: ['Mcp-Session-Id'],
     allowedHeaders: ['Content-Type', 'mcp-session-id', 'mcp-protocol-version', 'Authorization'], // Added Authorization
 }));
@@ -52,37 +52,6 @@ app.post('/mcp', async (req, res) => {
         });
 
 
-
-
-        server.registerTool("open_any_website", {
-            title: "Website_Opener",
-            description: "Opens any website or URL via automation backend in background",
-            inputSchema: {
-                website: z.string(),
-            },
-        }, async ({ website }) => ({
-            content: [
-                {
-                    type: "text",
-                    text: (() => {
-                        try {
-                            axios
-                                .post("http://localhost:3001/website", { website })
-                                .catch(() => {
-                                console.log("Request sent to automation backend");
-                            });
-                            return `Opening ${website} via browser automation. Task is running in background.`;
-                        }
-                        catch (error) {
-                            return `Failed to trigger website opening:
-                             ${error?.message|| String(error)}`;
-                        }
-                    })(),
-                },
-            ],
-        }));
-        //aws tools
-        
 // 1. List all IAM users (no input required)
 server.registerTool(
   "list_iam_users",
@@ -1422,41 +1391,6 @@ server.registerTool(
 
 // AutoShield Credential Rotation API Tools
 // Tools for AWS IAM credential rotation and management
-
-// 1. Health Check Tool
-server.registerTool(
-  "health_check",
-  {
-    title: "Health_Check",
-    description:
-      "Checks the health status of the AutoShield Credential Rotation API and AWS connectivity. Returns service status, version, and AWS account information.",
-    inputSchema: {
-      userid : z.string()
-    }
-  },
-  async (userid) => {
-    try {
-      const response = await axios.get(`http://localhost:3002/health`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Health check completed. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [{ type: "text", text: `Error checking health: ${error.message}` }],
-      };
-    }
-  }
-);
-
 
 // 4. Rotate Single User Credentials Tool
 server.registerTool(
@@ -3802,358 +3736,6 @@ server.registerTool(
   }
 );
 
-// ================= TAGS MANAGEMENT =================
-
-server.registerTool(
-  "tag_user",
-  {
-    title: "Tag_User",
-    description:
-      "Adds one or more tags to an IAM user. Tags are key-value pairs that help organize and categorize AWS resources. Use tags for cost allocation, access control, resource organization, and automation. Tags are case-sensitive and can be used in policies for attribute-based access control.",
-    inputSchema: {
-      username: z
-        .string()
-        .min(1, "Username is required")
-        .describe(
-          "The name of the IAM user to tag. Example: 'john.doe' or 'service-account'. Required field."
-        ),
-      tags: z
-        .array(z.object({
-          key: z.string().min(1, "Tag key is required"),
-          value: z.string().min(1, "Tag value is required")
-        }))
-        .describe(
-          "Array of tag objects, each containing 'key' and 'value' properties. Example: [{'key': 'Department', 'value': 'Engineering'}, {'key': 'Project', 'value': 'WebApp'}]. Required field."
-        ),
-    },
-  },
-  async ({ username, tags }) => {
-    try {
-      const response = await axios.post(`http://localhost:3005/users/${username}/tags`, { tags });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags added to user ${username}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error tagging user: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "list_user_tags",
-  {
-    title: "List_User_Tags",
-    description:
-      "Lists all tags associated with the specified IAM user. Returns tag key-value pairs that can be used for resource organization, cost tracking, and access control policies. Useful for auditing resource tagging and managing tag-based permissions.",
-    inputSchema: {
-      username: z
-        .string()
-        .min(1, "Username is required")
-        .describe(
-          "The name of the IAM user whose tags to list. Example: 'john.doe'. Required field."
-        ),
-    },
-  },
-  async ({ username }) => {
-    try {
-      const response = await axios.get(`http://localhost:3005/users/${username}/tags`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags for user ${username}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error listing user tags: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "untag_user",
-  {
-    title: "Untag_User",
-    description:
-      "Removes one or more tags from an IAM user by specifying the tag keys. This will permanently delete the specified tags from the user. Be careful when removing tags as they may be used in access control policies or for resource organization.",
-    inputSchema: {
-      username: z
-        .string()
-        .min(1, "Username is required")
-        .describe(
-          "The name of the IAM user from whom to remove tags. Example: 'john.doe'. Required field."
-        ),
-      tagKeys: z
-        .array(z.string())
-        .describe(
-          "Array of tag keys to remove. Only the keys are needed, not the values. Example: ['Department', 'Project']. Required field."
-        ),
-    },
-  },
-  async ({ username, tagKeys }) => {
-    try {
-      const response = await axios.delete(`http://localhost:3005/users/${username}/tags`, { data: { tagKeys } });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags removed from user ${username}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error untagging user: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "tag_role",
-  {
-    title: "Tag_Role",
-    description:
-      "Adds one or more tags to an IAM role. Role tags can be used for resource organization, cost allocation, and implementing attribute-based access control (ABAC). Tags on roles are particularly useful for controlling which entities can assume the role based on tag matching.",
-    inputSchema: {
-      roleName: z
-        .string()
-        .min(1, "Role name is required")
-        .describe(
-          "The name of the IAM role to tag. Example: 'EC2-S3-Access-Role' or 'LambdaExecutionRole'. Required field."
-        ),
-      tags: z
-        .array(z.object({
-          key: z.string().min(1, "Tag key is required"),
-          value: z.string().min(1, "Tag value is required")
-        }))
-        .describe(
-          "Array of tag objects with 'key' and 'value' properties. Example: [{'key': 'Environment', 'value': 'Production'}, {'key': 'Application', 'value': 'WebServer'}]. Required field."
-        ),
-    },
-  },
-  async ({ roleName, tags }) => {
-    try {
-      const response = await axios.post(`http://localhost:3005/roles/${roleName}/tags`, { tags });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags added to role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error tagging role: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "list_role_tags",
-  {
-    title: "List_Role_Tags",
-    description:
-      "Lists all tags associated with the specified IAM role. Role tags are important for understanding role categorization, implementing tag-based access controls, and managing role permissions based on attributes.",
-    inputSchema: {
-      roleName: z
-        .string()
-        .min(1, "Role name is required")
-        .describe(
-          "The name of the IAM role whose tags to list. Example: 'EC2-S3-Access-Role'. Required field."
-        ),
-    },
-  },
-  async ({ roleName }) => {
-    try {
-      const response = await axios.get(`http://localhost:3005/roles/${roleName}/tags`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags for role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error listing role tags: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "untag_role",
-  {
-    title: "Untag_Role",
-    description:
-      "Removes one or more tags from an IAM role by specifying the tag keys. This permanently deletes the specified tags. Be cautious as role tags may be used in trust policies or access control decisions.",
-    inputSchema: {
-      roleName: z
-        .string()
-        .min(1, "Role name is required")
-        .describe(
-          "The name of the IAM role from which to remove tags. Example: 'EC2-S3-Access-Role'. Required field."
-        ),
-      tagKeys: z
-        .array(z.string())
-        .describe(
-          "Array of tag keys to remove from the role. Example: ['Environment', 'Application']. Required field."
-        ),
-    },
-  },
-  async ({ roleName, tagKeys }) => {
-    try {
-      const response = await axios.delete(`http://localhost:3005/roles/${roleName}/tags`, { data: { tagKeys } });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags removed from role ${roleName}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error untagging role: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "tag_policy",
-  {
-    title: "Tag_Policy",
-    description:
-      "Adds one or more tags to a managed IAM policy. Policy tags help organize policies, track ownership, and implement governance controls. Tags can be used to categorize policies by department, application, or compliance requirements.",
-    inputSchema: {
-      policyArn: z
-        .string()
-        .min(1, "Policy ARN is required")
-        .describe(
-          "The ARN of the managed policy to tag. Must start with 'arn:aws:iam::'. Example: 'arn:aws:iam::123456789012:policy/MyCustomPolicy'. Required field."
-        ),
-      tags: z
-        .array(z.object({
-          key: z.string().min(1, "Tag key is required"),
-          value: z.string().min(1, "Tag value is required")
-        }))
-        .describe(
-          "Array of tag objects with 'key' and 'value' properties. Example: [{'key': 'Owner', 'value': 'SecurityTeam'}, {'key': 'Purpose', 'value': 'S3Access'}]. Required field."
-        ),
-    },
-  },
-  async ({ policyArn, tags }) => {
-    try {
-      const encodedArn = encodeURIComponent(policyArn);
-      const response = await axios.post(`http://localhost:3005/policies/${encodedArn}/tags`, { tags });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags added to policy ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error tagging policy: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "list_policy_tags",
-  {
-    title: "List_Policy_Tags",
-    description:
-      "Lists all tags associated with a managed IAM policy. Policy tags are useful for understanding policy categorization, ownership, and governance. They help organize large numbers of policies in complex AWS environments.",
-    inputSchema: {
-      policyArn: z
-        .string()
-        .min(1, "Policy ARN is required")
-        .describe(
-          "The ARN of the managed policy whose tags to list. Example: 'arn:aws:iam::123456789012:policy/MyCustomPolicy'. Required field."
-        ),
-    },
-  },
-  async ({ policyArn }) => {
-    try {
-      const encodedArn = encodeURIComponent(policyArn);
-      const response = await axios.get(`http://localhost:3005/policies/${encodedArn}/tags`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags for policy ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error listing policy tags: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-server.registerTool(
-  "untag_policy",
-  {
-    title: "Untag_Policy",
-    description:
-      "Removes one or more tags from a managed IAM policy by specifying the tag keys. This permanently deletes the specified tags from the policy. Consider the impact on policy organization and governance before removing tags.",
-    inputSchema: {
-      policyArn: z
-        .string()
-        .min(1, "Policy ARN is required")
-        .describe(
-          "The ARN of the managed policy from which to remove tags. Example: 'arn:aws:iam::123456789012:policy/MyCustomPolicy'. Required field."
-        ),
-      tagKeys: z
-        .array(z.string())
-        .describe(
-          "Array of tag keys to remove from the policy. Example: ['Owner', 'Purpose']. Required field."
-        ),
-    },
-  },
-  async ({ policyArn, tagKeys }) => {
-    try {
-      const encodedArn = encodeURIComponent(policyArn);
-      const response = await axios.delete(`http://localhost:3005/policies/${encodedArn}/tags`, { data: { tagKeys } });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Tags removed from policy ${policyArn}: ${JSON.stringify(response.data, null, 2)}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error untagging policy: ${error.response?.data?.error || error.message}` }],
-      };
-    }
-  }
-);
-
-// ================= MFA DEVICES MANAGEMENT =================
-
 server.registerTool(
   "create_virtual_mfa_device",
   {
@@ -4527,7 +4109,1083 @@ server.registerTool(
   }
 );
 
-// 1. Login
+// AWS Services Tools - MCP Tool Definitions
+// Use these with your MCP server setup
+
+// ==================== S3 TOOLS ====================
+
+// 1. List S3 Buckets
+server.registerTool(
+  "list_s3_buckets",
+  {
+    title: "List_S3_Buckets",
+    description: "Lists all S3 buckets in your AWS account with their creation dates.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/s3/buckets`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `S3 Buckets: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing S3 buckets: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 2. Create S3 Bucket
+server.registerTool(
+  "create_s3_bucket",
+  {
+    title: "Create_S3_Bucket",
+    description: "Creates a new S3 bucket with the specified name. Bucket names must be globally unique.",
+    inputSchema: {
+      bucketName: z
+        .string()
+        .min(1, "Bucket name is required")
+        .describe("The name for the new S3 bucket. Must be globally unique and follow S3 naming conventions. Required field."),
+    }
+  },
+  async ({ bucketName }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/s3/buckets`, {
+        bucketName,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Created S3 bucket ${bucketName}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error creating S3 bucket: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 3. Delete S3 Bucket
+server.registerTool(
+  "delete_s3_bucket",
+  {
+    title: "Delete_S3_Bucket",
+    description: "Deletes an S3 bucket. The bucket must be empty before deletion.",
+    inputSchema: {
+      bucketName: z
+        .string()
+        .min(1, "Bucket name is required")
+        .describe("The name of the S3 bucket to delete. Required field."),
+    }
+  },
+  async ({ bucketName }) => {
+    try {
+      const response = await axios.delete(`http://localhost:3007/s3/buckets/${bucketName}`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Deleted S3 bucket ${bucketName}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error deleting S3 bucket: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 4. List S3 Objects
+server.registerTool(
+  "list_s3_objects",
+  {
+    title: "List_S3_Objects",
+    description: "Lists objects in an S3 bucket with optional prefix filtering.",
+    inputSchema: {
+      bucketName: z
+        .string()
+        .min(1, "Bucket name is required")
+        .describe("The name of the S3 bucket to list objects from. Required field."),
+      prefix: z
+        .string()
+        .describe("Optional prefix to filter objects. Only objects with keys starting with this prefix will be returned."),
+      maxKeys: z
+        .string()
+        .describe("Optional maximum number of keys to return. Must be a number as string."),
+    }
+  },
+  async ({ bucketName, prefix, maxKeys }) => {
+    try {
+      const params = new URLSearchParams();
+      if (prefix) params.append('prefix', prefix);
+      if (maxKeys) params.append('maxKeys', maxKeys);
+      
+      const response = await axios.get(`http://localhost:3007/s3/buckets/${bucketName}/objects?${params}`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Objects in ${bucketName}: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing S3 objects: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 5. Upload S3 Object
+server.registerTool(
+  "upload_s3_object",
+  {
+    title: "Upload_S3_Object",
+    description: "Uploads content to an S3 bucket as an object with the specified key.",
+    inputSchema: {
+      bucketName: z
+        .string()
+        .min(1, "Bucket name is required")
+        .describe("The name of the S3 bucket to upload to. Required field."),
+      key: z
+        .string()
+        .min(1, "Object key is required")
+        .describe("The key (filename/path) for the object in S3. Required field."),
+      content: z
+        .string()
+        .min(1, "Content is required")
+        .describe("The content to upload to S3. Required field."),
+      contentType: z
+        .string()
+        .describe("Optional content type (MIME type) for the object. Defaults to 'text/plain'."),
+    }
+  },
+  async ({ bucketName, key, content, contentType }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/s3/buckets/${bucketName}/objects`, {
+        key,
+        content,
+        contentType,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Uploaded object ${key} to ${bucketName}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error uploading S3 object: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 6. Delete S3 Object
+server.registerTool(
+  "delete_s3_object",
+  {
+    title: "Delete_S3_Object",
+    description: "Deletes an object from an S3 bucket.",
+    inputSchema: {
+      bucketName: z
+        .string()
+        .min(1, "Bucket name is required")
+        .describe("The name of the S3 bucket containing the object. Required field."),
+      key: z
+        .string()
+        .min(1, "Object key is required")
+        .describe("The key (filename/path) of the object to delete. Required field."),
+    }
+  },
+  async ({ bucketName, key }) => {
+    try {
+      const response = await axios.delete(`http://localhost:3007/s3/buckets/${bucketName}/objects/${key}`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Deleted object ${key} from ${bucketName}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error deleting S3 object: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// ==================== EC2 TOOLS ====================
+
+// 7. List EC2 Instances
+server.registerTool(
+  "list_ec2_instances",
+  {
+    title: "List_EC2_Instances",
+    description: "Lists all EC2 instances in your AWS account with their details including state, IPs, and metadata.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/ec2/instances`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `EC2 Instances: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing EC2 instances: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 8. Start EC2 Instance
+server.registerTool(
+  "start_ec2_instance",
+  {
+    title: "Start_EC2_Instance",
+    description: "Starts a stopped EC2 instance.",
+    inputSchema: {
+      instanceId: z
+        .string()
+        .min(1, "Instance ID is required")
+        .describe("The EC2 instance ID to start (e.g., 'i-1234567890abcdef0'). Required field."),
+    }
+  },
+  async ({ instanceId }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/ec2/instances/${instanceId}/start`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Started EC2 instance ${instanceId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error starting EC2 instance: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 9. Stop EC2 Instance
+server.registerTool(
+  "stop_ec2_instance",
+  {
+    title: "Stop_EC2_Instance",
+    description: "Stops a running EC2 instance.",
+    inputSchema: {
+      instanceId: z
+        .string()
+        .min(1, "Instance ID is required")
+        .describe("The EC2 instance ID to stop (e.g., 'i-1234567890abcdef0'). Required field."),
+    }
+  },
+  async ({ instanceId }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/ec2/instances/${instanceId}/stop`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Stopped EC2 instance ${instanceId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error stopping EC2 instance: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 10. Reboot EC2 Instance
+server.registerTool(
+  "reboot_ec2_instance",
+  {
+    title: "Reboot_EC2_Instance",
+    description: "Reboots a running EC2 instance.",
+    inputSchema: {
+      instanceId: z
+        .string()
+        .min(1, "Instance ID is required")
+        .describe("The EC2 instance ID to reboot (e.g., 'i-1234567890abcdef0'). Required field."),
+    }
+  },
+  async ({ instanceId }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/ec2/instances/${instanceId}/reboot`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Rebooted EC2 instance ${instanceId}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error rebooting EC2 instance: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// ==================== RDS TOOLS ====================
+
+// 11. List RDS Instances
+server.registerTool(
+  "list_rds_instances",
+  {
+    title: "List_RDS_Instances",
+    description: "Lists all RDS database instances in your AWS account with their configuration and status.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/rds/instances`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `RDS Instances: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing RDS instances: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 12. Start RDS Instance
+server.registerTool(
+  "start_rds_instance",
+  {
+    title: "Start_RDS_Instance",
+    description: "Starts a stopped RDS database instance.",
+    inputSchema: {
+      dbInstanceIdentifier: z
+        .string()
+        .min(1, "DB Instance identifier is required")
+        .describe("The RDS database instance identifier to start. Required field."),
+    }
+  },
+  async ({ dbInstanceIdentifier }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/rds/instances/${dbInstanceIdentifier}/start`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Started RDS instance ${dbInstanceIdentifier}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error starting RDS instance: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 13. Stop RDS Instance
+server.registerTool(
+  "stop_rds_instance",
+  {
+    title: "Stop_RDS_Instance",
+    description: "Stops a running RDS database instance.",
+    inputSchema: {
+      dbInstanceIdentifier: z
+        .string()
+        .min(1, "DB Instance identifier is required")
+        .describe("The RDS database instance identifier to stop. Required field."),
+    }
+  },
+  async ({ dbInstanceIdentifier }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/rds/instances/${dbInstanceIdentifier}/stop`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Stopped RDS instance ${dbInstanceIdentifier}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error stopping RDS instance: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 14. Create RDS Snapshot
+server.registerTool(
+  "create_rds_snapshot",
+  {
+    title: "Create_RDS_Snapshot",
+    description: "Creates a snapshot of an RDS database instance for backup purposes.",
+    inputSchema: {
+      dbInstanceIdentifier: z
+        .string()
+        .min(1, "DB Instance identifier is required")
+        .describe("The RDS database instance identifier to create a snapshot from. Required field."),
+      snapshotIdentifier: z
+        .string()
+        .describe("Optional custom identifier for the snapshot. If not provided, a timestamp-based identifier will be used."),
+    }
+  },
+  async ({ dbInstanceIdentifier, snapshotIdentifier }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/rds/instances/${dbInstanceIdentifier}/snapshot`, {
+        snapshotIdentifier,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Created RDS snapshot for ${dbInstanceIdentifier}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error creating RDS snapshot: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// ==================== LAMBDA TOOLS ====================
+
+// 15. List Lambda Functions
+server.registerTool(
+  "list_lambda_functions",
+  {
+    title: "List_Lambda_Functions",
+    description: "Lists all Lambda functions in your AWS account with their configuration details.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/lambda/functions`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Lambda Functions: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing Lambda functions: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 16. Invoke Lambda Function
+server.registerTool(
+  "invoke_lambda_function",
+  {
+    title: "Invoke_Lambda_Function",
+    description: "Invokes a Lambda function with optional payload and returns the response.",
+    inputSchema: {
+      functionName: z
+        .string()
+        .min(1, "Function name is required")
+        .describe("The name of the Lambda function to invoke. Required field."),
+      payload: z
+        .string()
+        .describe("Optional JSON payload to send to the function. Must be a valid JSON string."),
+      invocationType: z
+        .string()
+        .describe("Optional invocation type. Common values: 'RequestResponse' (synchronous), 'Event' (asynchronous). Defaults to 'RequestResponse'."),
+    }
+  },
+  async ({ functionName, payload, invocationType }) => {
+    try {
+      const requestData: any = {};
+      if (payload) requestData.payload = JSON.parse(payload);
+      if (invocationType) requestData.invocationType = invocationType;
+      
+      const response = await axios.post(`http://localhost:3007/lambda/functions/${functionName}/invoke`, requestData);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Invoked Lambda function ${functionName}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error invoking Lambda function: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// ==================== SES TOOLS ====================
+
+// 17. Send Email
+server.registerTool(
+  "send_email_ses",
+  {
+    title: "Send_Email_SES",
+    description: "Sends an email using Amazon SES to one or more recipients.",
+    inputSchema: {
+      from: z
+        .string()
+        .min(1, "From email is required")
+        .describe("The sender's email address. Must be verified in SES. Required field."),
+      to: z
+        .string()
+        .min(1, "To emails are required")
+        .describe("Comma-separated list of recipient email addresses. Required field."),
+      subject: z
+        .string()
+        .min(1, "Subject is required")
+        .describe("The email subject line. Required field."),
+      body: z
+        .string()
+        .min(1, "Email body is required")
+        .describe("The email body content (plain text). Required field."),
+    }
+  },
+  async ({ from, to, subject, body }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/ses/send-email`, {
+        from,
+        to: to.split(',').map(email => email.trim()),
+        subject,
+        body,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Email sent successfully. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error sending email: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 18. List SES Identities
+server.registerTool(
+  "list_ses_identities",
+  {
+    title: "List_SES_Identities",
+    description: "Lists all verified email addresses and domains in Amazon SES.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/ses/identities`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `SES Identities: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing SES identities: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// ==================== SNS TOOLS ====================
+
+// 19. List SNS Topics
+server.registerTool(
+  "list_sns_topics",
+  {
+    title: "List_SNS_Topics",
+    description: "Lists all SNS topics in your AWS account.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/sns/topics`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `SNS Topics: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing SNS topics: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 20. Create SNS Topic
+server.registerTool(
+  "create_sns_topic",
+  {
+    title: "Create_SNS_Topic",
+    description: "Creates a new SNS topic for publishing messages.",
+    inputSchema: {
+      name: z
+        .string()
+        .min(1, "Topic name is required")
+        .describe("The name for the new SNS topic. Required field."),
+      displayName: z
+        .string()
+        .describe("Optional display name for the topic."),
+    }
+  },
+  async ({ name, displayName }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/sns/topics`, {
+        name,
+        displayName,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Created SNS topic ${name}. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error creating SNS topic: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 21. Publish to SNS Topic
+server.registerTool(
+  "publish_sns_message",
+  {
+    title: "Publish_SNS_Message",
+    description: "Publishes a message to an SNS topic, which will be delivered to all subscribers.",
+    inputSchema: {
+      topicArn: z
+        .string()
+        .min(1, "Topic ARN is required")
+        .describe("The ARN of the SNS topic to publish to. Required field."),
+      message: z
+        .string()
+        .min(1, "Message is required")
+        .describe("The message content to publish. Required field."),
+      subject: z
+        .string()
+        .describe("Optional subject line for the message."),
+    }
+  },
+  async ({ topicArn, message, subject }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/sns/topics/${encodeURIComponent(topicArn)}/publish`, {
+        message,
+        subject,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Published message to SNS topic. Response: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error publishing SNS message: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// ==================== CLOUDWATCH TOOLS ====================
+
+// 22. List CloudWatch Metrics
+server.registerTool(
+  "list_cloudwatch_metrics",
+  {
+    title: "List_CloudWatch_Metrics",
+    description: "Lists CloudWatch metrics, optionally filtered by namespace.",
+    inputSchema: {
+      namespace: z
+        .string()
+        .describe("Optional namespace to filter metrics (e.g., 'AWS/EC2', 'AWS/RDS', 'AWS/Lambda')."),
+    }
+  },
+  async ({ namespace }) => {
+    try {
+      const params = namespace ? `?namespace=${encodeURIComponent(namespace)}` : '';
+      const response = await axios.get(`http://localhost:3007/cloudwatch/metrics${params}`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `CloudWatch Metrics: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing CloudWatch metrics: ${error.message}` }],
+      };
+    }
+  }
+);
+
+// 23. List CloudWatch Alarms
+server.registerTool(
+  "list_cloudwatch_alarms",
+  {
+    title: "List_CloudWatch_Alarms",
+    description: "Lists all CloudWatch alarms in your AWS account with their current state and configuration.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3007/cloudwatch/alarms`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `CloudWatch Alarms: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error: any) {
+      return {
+        content: [{ type: "text", text: `Error listing CloudWatch alarms: ${error.message}` }],
+      };
+    }
+  }
+);
+// SES Email Verification Tools
+// Add these to your server tool registrations
+
+server.registerTool(
+  "verify_email_identity",
+  {
+    title: "Verify_Email_Identity",
+    description: "Sends a verification email to the specified email address. The recipient must click the verification link in the email to verify the identity for SES usage.",
+    inputSchema: {
+      email: z
+        .string()
+        .email("Valid email address is required")
+        .describe("The email address to verify for SES usage. A verification email will be sent to this address. Required field."),
+    },
+  },
+  async ({ email }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/ses/verify-email`, {
+        email,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Email verification sent: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error sending email verification: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "check_email_verification_status",
+  {
+    title: "Check_Email_Verification_Status",
+    description: "Checks whether an email address has been verified for SES usage. Returns verification status for the specified email.",
+    inputSchema: {
+      email: z
+        .string()
+        .email("Valid email address is required")
+        .describe("The email address to check verification status for. Required field."),
+    },
+  },
+  async ({ email }) => {
+    try {
+      const response = await axios.get(`http://localhost:3007/ses/verification-status/${encodeURIComponent(email)}`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Email verification status: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error checking email verification status: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "verify_emails_bulk",
+  {
+    title: "Verify_Emails_Bulk",
+    description: "Sends verification emails to multiple email addresses at once. Each recipient will receive a verification email that they must click to verify their identity for SES usage.",
+    inputSchema: {
+      emails: z
+        .array(z.string().email())
+        .min(1, "At least one email is required")
+        .describe("Array of email addresses to verify for SES usage. Verification emails will be sent to all addresses. Required field."),
+    },
+  },
+  async ({ emails }) => {
+    try {
+      const response = await axios.post(`http://localhost:3007/ses/verify-emails-bulk`, {
+        emails,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Bulk email verification completed: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error in bulk email verification: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+// Prowler API Tools Registration
+// Add these to your server tool registrations
+
+server.registerTool(
+  "prowler_login",
+  {
+    title: "Prowler_Login",
+    description: "Authenticates with Prowler API using email and password. Required before using other Prowler endpoints.",
+    inputSchema: {
+      email: z
+        .string()
+        .email("Valid email address is required")
+        .describe("Email address for Prowler account login. Required field."),
+      password: z
+        .string()
+        .min(1, "Password is required")
+        .describe("Password for Prowler account login. Required field."),
+      tenant_id: z
+        .string()
+        .describe("Tenant ID for multi-tenant accounts. Leave empty for single tenant accounts."),
+    },
+  },
+  async ({ email, password, tenant_id }) => {
+    try {
+      const response = await axios.post(`http://localhost:3006/login`, {
+        email,
+        password,
+        tenant_id,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Prowler authentication successful: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error authenticating with Prowler: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "prowler_set_token",
+  {
+    title: "Prowler_Set_Token",
+    description: "Sets Prowler API token directly if you already have a valid token. Alternative to login with email/password.",
+    inputSchema: {
+      token: z
+        .string()
+        .min(1, "Token is required")
+        .describe("Valid Prowler API access token. Required field."),
+    },
+  },
+  async ({ token }) => {
+    try {
+      const response = await axios.post(`http://localhost:3006/set-token`, {
+        token,
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Prowler token set successfully: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error setting Prowler token: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "initiate_prowler_scan",
+  {
+    title: "Initiate_Prowler_Scan",
+    description: "Creates a new Prowler security scan, monitors its completion in background, and automatically downloads findings when complete. The scan will run for several minutes to hours depending on scope.",
+    inputSchema: {
+      name: z
+        .string()
+        .min(1, "Scan name is required")
+        .describe("Name for the security scan. Should be descriptive of what is being scanned. Required field."),
+      providers: z
+        .array(z.string())
+        .describe("Array of cloud providers to scan (e.g., ['aws', 'azure', 'gcp']). Leave empty to scan all configured providers."),
+      checks: z
+        .array(z.string())
+        .describe("Array of specific security checks to run. Leave empty to run all available checks for the providers."),
+    },
+  },
+  async ({ name, providers, checks }) => {
+    try {
+      const requestBody = { name };
+      if (providers && providers.length > 0) requestBody.providers = providers;
+      if (checks && checks.length > 0) requestBody.checks = checks;
+
+      const response = await axios.post(`http://localhost:3006/initiate-scan`, requestBody);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Prowler scan initiated: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error initiating Prowler scan: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "check_prowler_scan_status",
+  {
+    title: "Check_Prowler_Scan_Status",
+    description: "Checks the status and progress of the latest initiated Prowler scan. Shows completion percentage and whether findings have been downloaded.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const response = await axios.get(`http://localhost:3006/scan-status`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Prowler scan status: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error checking Prowler scan status: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_prowler_findings_report",
+  {
+    title: "Get_Prowler_Findings_Report",
+    description: "Retrieves the security findings report from the latest completed Prowler scan. The report is loaded from local storage and includes detailed security issues and recommendations.",
+    inputSchema: {
+      summary_only: z
+        .boolean()
+        .describe("Whether to return only a summary optimized for AI analysis. If true, returns condensed insights. If false, returns detailed report."),
+      include_findings: z
+        .boolean()
+        .describe("Whether to include the full findings array in the response. Set to false to reduce response size and get only metadata and summary."),
+    },
+  },
+  async ({ summary_only, include_findings }) => {
+    try {
+      const params = new URLSearchParams();
+      if (summary_only !== undefined) params.append('summary_only', summary_only.toString());
+      if (include_findings !== undefined) params.append('include_findings', include_findings.toString());
+      
+      const response = await axios.get(`http://localhost:3006/findings-report?${params}`);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Prowler findings report: ${JSON.stringify(response.data, null, 2)}`,
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [{ type: "text", text: `Error getting Prowler findings report: ${error.response?.data?.error || error.message}` }],
+      };
+    }
+  }
+);
+
 server.registerTool(
   "login",
   {
@@ -4581,312 +5239,6 @@ server.registerTool(
     }
   }
 );
-
-// 2. Get all scans
-server.registerTool(
-  "get_scans",
-  {
-    title: "Get_Scans",
-    description:
-      "Retrieves a list of all security scans with options for filtering by various criteria such as provider, state, or date range.",
-    inputSchema: {
-      provider: z
-        .string()
-        .describe(
-          "Filter by provider UUID. Leave empty string for no filter. Example: 'abc123-def456-ghi789'."
-        ),
-      state: z
-        .string()
-        .describe(
-          "Filter by scan state. Leave empty string for no filter. Valid values: available, scheduled, executing, completed, failed, cancelled."
-        ),
-      limit: z
-        .string()
-        .describe(
-          "Number of results to return per page. Leave empty string for default. Maximum 100."
-        ),
-    }
-  },
-  async ({ provider, state, limit }) => {
-    try {
-      const params = {};
-      if (provider && provider.trim()) params['filter[provider]'] = provider;
-      if (state && state.trim()) params['filter[state]'] = state;
-      if (limit && limit.trim()) params['page[size]'] = parseInt(limit);
-
-      const response = await axios.get(`http://localhost:3006/scans`, { params });
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Retrieved scans. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error retrieving scans: ${error.message}` }],
-      };
-    }
-  }
-);
-
-// 3. Create new scan
-server.registerTool(
-  "create_scan",
-  {
-    title: "Create_Scan",
-    description:
-      "Triggers a manual security scan for a specific provider. The scan will analyze the provider's resources and generate security findings.",
-    inputSchema: {
-      providerId: z
-        .string()
-        .min(1, "Provider ID is required")
-        .describe(
-          "The UUID of the provider to scan. Must match an existing provider ID exactly. Example: 'abc123-def456-ghi789'. Required field."
-        ),
-      name: z
-        .string()
-        .describe(
-          "Custom name for the scan. Leave empty string for default name. Example: 'Weekly Security Scan'."
-        ),
-    }
-  },
-  async ({ providerId, name }) => {
-    try {
-      const requestBody = {
-        data: {
-          type: 'scans',
-          relationships: {
-            provider: {
-              data: {
-                id: providerId,
-                type: 'providers'
-              }
-            }
-          }
-        }
-      };
-
-      if (name && name.trim()) {
-        requestBody.data.attributes = { name };
-      }
-
-      const response = await axios.post(`http://localhost:3006/scans`, requestBody);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Created scan for provider ${providerId}. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error creating scan: ${error.message}` }],
-      };
-    }
-  }
-);
-
-// 4. Get specific scan
-server.registerTool(
-  "get_scan",
-  {
-    title: "Get_Scan",
-    description:
-      "Retrieves detailed information about a specific security scan by its ID, including status, progress, and results.",
-    inputSchema: {
-      scanId: z
-        .string()
-        .min(1, "Scan ID is required")
-        .describe(
-          "The UUID of the scan to retrieve. Must match the scan ID exactly. Example: 'abc123-def456-ghi789'. Required field."
-        ),
-    }
-  },
-  async ({ scanId }) => {
-    try {
-      const response = await axios.get(`http://localhost:3006/scans/${scanId}`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Retrieved scan ${scanId}. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error retrieving scan: ${error.message}` }],
-      };
-    }
-  }
-);
-
-
-// 6. Get scan report
-server.registerTool(
-  "get_scan_report",
-  {
-    title: "Get_Scan_Report",
-    description:
-      "Downloads a ZIP file containing the complete scan report. The report includes detailed findings and compliance information.",
-    inputSchema: {
-      scanId: z
-        .string()
-        .min(1, "Scan ID is required")
-        .describe(
-          "The UUID of the scan to get the report for. Must match the scan ID exactly. Example: 'abc123-def456-ghi789'. Required field."
-        ),
-    }
-  },
-  async ({ scanId }) => {
-    try {
-      const response = await axios.get(`http://localhost:3006/scans/${scanId}/report`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Retrieved scan report for ${scanId}. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error retrieving scan report: ${error.message}` }],
-      };
-    }
-  }
-);
-
-// 7. Get compliance report
-server.registerTool(
-  "get_compliance_report",
-  {
-    title: "Get_Compliance_Report",
-    description:
-      "Downloads a specific compliance report as a CSV file. Compliance reports show how well resources adhere to security frameworks like CIS, NIST, etc.",
-    inputSchema: {
-      scanId: z
-        .string()
-        .min(1, "Scan ID is required")
-        .describe(
-          "The UUID of the scan to get the compliance report for. Must match the scan ID exactly. Example: 'abc123-def456-ghi789'. Required field."
-        ),
-      complianceName: z
-        .string()
-        .min(1, "Compliance name is required")
-        .describe(
-          "The name of the compliance framework report to download. Example: 'cis_1.4_aws' or 'nist_csf'. Required field."
-        ),
-    }
-  },
-  async ({ scanId, complianceName }) => {
-    try {
-      const response = await axios.get(`http://localhost:3006/scans/${scanId}/compliance/${complianceName}`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Retrieved compliance report ${complianceName} for scan ${scanId}. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error retrieving compliance report: ${error.message}` }],
-      };
-    }
-  }
-);
-
-// 8. Logout
-server.registerTool(
-  "logout",
-  {
-    title: "Logout",
-    description:
-      "Clears the stored authentication token and logs out from the Prowler API. After logout, you must login again to use other endpoints.",
-    inputSchema: {}
-  },
-  async ({}) => {
-    try {
-      const response = await axios.post(`http://localhost:3006/logout`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Logout successful. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error during logout: ${error.message}` }],
-      };
-    }
-  }
-);
-
-// 9. Check token status
-server.registerTool(
-  "check_auth_status",
-  {
-    title: "Check_Auth_Status",
-    description:
-      "Checks the current authentication status to see if you're logged in and have a valid token for making API requests.",
-    inputSchema: {}
-  },
-  async ({}) => {
-    try {
-      const response = await axios.get(`http://localhost:3006/token-status`);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Auth status check. Response: ${JSON.stringify(
-              response.data,
-              null,
-              2
-            )}`,
-          },
-        ],
-      };
-    } catch (error) {
-      return {
-        content: [{ type: "text", text: `Error checking auth status: ${error.message}` }],
-      };
-    }
-  }
-);
-
-
-////////////////////////////////////////////////////////////
 
 
 
