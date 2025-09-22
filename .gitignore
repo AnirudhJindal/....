@@ -1,0 +1,6 @@
+# Ignore root editor settings
+.vscode/
+
+# Ignore logs & env files at root
+*.log
+*.env
