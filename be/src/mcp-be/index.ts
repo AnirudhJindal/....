@@ -16,6 +16,7 @@ const app = express();
 
 app.use(cors({
     origin: '*' ,
+    credentials : false,
     exposedHeaders: ['Mcp-Session-Id'],
     allowedHeaders: ['Content-Type', 'mcp-session-id', 'mcp-protocol-version', 'Authorization'], // Added Authorization
 }));
