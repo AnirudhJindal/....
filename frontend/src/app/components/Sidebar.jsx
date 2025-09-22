@@ -1,6 +1,6 @@
 "use client";
 
-import { Shield, LayoutDashboard, FileText, ServerCog, Users } from "lucide-react";
+import { Shield, LayoutDashboard, FileText, ServerCog, Users, Bot } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ const navItems = [
   { href: "/scans", label: "Scans", icon: ServerCog },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/iam", label: "IAM", icon: Users },
+  { href: "http://localhost:5173/", label: "ShieldAI", icon: Bot, external: true }, // mark external
 ];
 
 export default function Sidebar() {
@@ -24,18 +25,28 @@ export default function Sidebar() {
 
       {/* Nav Links */}
       <nav className="flex-1 px-4 py-6 space-y-2">
-        {navItems.map(({ href, label, icon: Icon }) => {
-          const active = pathname.startsWith(href);
-          return (
-            <Link
+        {navItems.map(({ href, label, icon: Icon, external }) => {
+          const active = !external && pathname.startsWith(href);
+
+          const classes = `flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            active
+              ? "bg-blue-100 text-blue-700"
+              : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+          }`;
+
+          return external ? (
+            <a
               key={href}
               href={href}
-              className={`flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                active
-                  ? "bg-blue-100 text-blue-700"
-                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-              }`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={classes}
             >
+              <Icon className="w-5 h-5 mr-3" />
+              {label}
+            </a>
+          ) : (
+            <Link key={href} href={href} className={classes}>
               <Icon className="w-5 h-5 mr-3" />
               {label}
             </Link>
